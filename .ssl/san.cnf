@@ -1,0 +1,7 @@
+[req]
+distinguished_name=dn
+x509_extensions=san
+[dn]
+[san]
+subjectAltName=IP:192.168.1.17,IP:127.0.0.1
+basicConstraints=CA:TRUE

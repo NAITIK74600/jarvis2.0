@@ -6,7 +6,7 @@ variable driven configuration, and raw sample introspection.
 
 Environment Variables (optional):
     SCAN_START_ANGLE       (int, default 30)
-    SCAN_END_ANGLE         (int, default 150)
+    SCAN_END_ANGLE         (int, default 140)
     SCAN_STEP              (int, default 15)
     SCAN_SAMPLES_PER_ANGLE (int, default 3)  # median of N samples per angle
     SCAN_SETTLE            (float, default 0.18)  # settle time after movement
@@ -102,7 +102,7 @@ def perform_scan(servo, sensor_manager, *, start_angle: Optional[int]=None, end_
     # Load config (override precedence: explicit arg > env > default)
     cfg = {
         'start_angle': start_angle if start_angle is not None else _load_env_int('SCAN_START_ANGLE', 30, 0, 180),
-        'end_angle': end_angle if end_angle is not None else _load_env_int('SCAN_END_ANGLE', 150, 0, 180),
+        'end_angle': end_angle if end_angle is not None else _load_env_int('SCAN_END_ANGLE', 140, 0, 180),
         'step': step if step is not None else _load_env_int('SCAN_STEP', 15, 1, 90),
         'settle': settle if settle is not None else _load_env_float('SCAN_SETTLE', 0.18, 0.05, 1.0),
         'retries': retries if retries is not None else _load_env_int('SCAN_RETRIES', 2, 0, 5),
@@ -140,10 +140,14 @@ def perform_scan(servo, sensor_manager, *, start_angle: Optional[int]=None, end_
             raw_vals: List[float] = []
             for s in range(cfg['samples_per_angle']):
                 dist = sensor_manager.get_distance()
+                if dist is None:
+                    dist = -1
                 attempt = 0
                 while dist < 0 and attempt < cfg['retries']:
                     time.sleep(0.04)
                     dist = sensor_manager.get_distance()
+                    if dist is None:
+                        dist = -1
                     attempt += 1
                 raw_vals.append(dist)
                 # tiny delay between multi-samples to reduce crosstalk

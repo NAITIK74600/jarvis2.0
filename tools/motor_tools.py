@@ -13,13 +13,29 @@ if __name__ == "__main__":
 try:
     from langchain_core.tools import tool
 except ImportError:
-    from langchain.tools import tool
+    try:
+        from langchain.tools import tool
+    except ImportError:
+        # Fallback for runtime paths that use motor tools without LangChain installed.
+        def tool(func=None, *args, **kwargs):
+            if func is not None and callable(func):
+                return func
+
+            def _decorator(f):
+                return f
+
+            return _decorator
 
 from actuators.motor_controller import MotorController
 
 # It's better to have a single instance of the controller
 # that the tools can share.
 motor_controller = MotorController()
+
+
+def attach_sensor_manager(manager) -> None:
+    """Provide the shared SensorManager instance to the motor controller."""
+    motor_controller.attach_sensor_manager(manager)
 
 @tool
 def move_forward(duration: str = "2") -> str:
@@ -89,6 +105,70 @@ def stop_moving(_: str = "") -> str:
     """
     motor_controller.stop()
     return "Robot has stopped moving."
+
+
+@tool
+def move_distance(params: str = "forward,20") -> str:
+    """
+    Move robot a specific distance in centimeters.
+    Input: "direction,cm" e.g. "forward,20" or "backward,50".
+    Use when asked: 'jarvis 20cm aage jao', '50cm peeche aao', 'go forward 30 centimeters'.
+    Directions: forward, backward.
+    """
+    try:
+        parts = params.split(',')
+        direction = parts[0].strip().lower() if len(parts) >= 1 else 'forward'
+        cm = float(parts[1].strip()) if len(parts) >= 2 else 20.0
+        cm = max(5, min(cm, 500))  # clamp 5-500cm
+
+        # Calibration: ~12 cm/sec at speed 80 (adjust based on surface)
+        speed = 80
+        cm_per_sec = 12.0
+        duration = cm / cm_per_sec
+
+        if direction in ('forward', 'aage', 'seedha'):
+            motor_controller.forward(speed=speed, duration=duration)
+            return f"Moved forward {cm:.0f} cm ({duration:.1f}s at {speed}% speed)."
+        elif direction in ('backward', 'back', 'peeche', 'piche'):
+            motor_controller.backward(speed=speed, duration=duration)
+            return f"Moved backward {cm:.0f} cm ({duration:.1f}s at {speed}% speed)."
+        else:
+            return f"Unknown direction '{direction}'. Use forward or backward."
+    except (ValueError, IndexError):
+        return "Invalid input. Use format: direction,cm (e.g. 'forward,20')."
+
+
+@tool
+def rotate_robot(params: str = "left,90") -> str:
+    """
+    Rotate the robot by a specific number of degrees.
+    Input: "direction,degrees" e.g. "left,90" or "right,180" or "back,180".
+    Use when asked: 'peeche ghumo', 'rotate karo', '90 degree left', 'ulta ghumo'.
+    """
+    try:
+        parts = params.split(',')
+        direction = parts[0].strip().lower() if len(parts) >= 1 else 'left'
+        degrees = float(parts[1].strip()) if len(parts) >= 2 else 90.0
+        degrees = max(10, min(degrees, 720))  # clamp
+
+        # Calibration: ~90 degrees per 0.65 seconds at speed 70
+        speed = 70
+        deg_per_sec = 90.0 / 0.65
+        duration = degrees / deg_per_sec
+
+        if direction in ('left', 'baaye', 'baayein'):
+            motor_controller.left(speed=speed, duration=duration)
+            return f"Rotated left {degrees:.0f} degrees ({duration:.1f}s)."
+        elif direction in ('right', 'daaye', 'daayein', 'daahine'):
+            motor_controller.right(speed=speed, duration=duration)
+            return f"Rotated right {degrees:.0f} degrees ({duration:.1f}s)."
+        elif direction in ('back', 'peeche', 'piche', 'ulta', '180'):
+            motor_controller.left(speed=speed, duration=duration)
+            return f"Rotated {degrees:.0f} degrees (turned around)."
+        else:
+            return f"Unknown direction '{direction}'. Use left, right, or back."
+    except (ValueError, IndexError):
+        return "Invalid input. Use format: direction,degrees (e.g. 'left,90')."
 
 
 # Test section when run directly

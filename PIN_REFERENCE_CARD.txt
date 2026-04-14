@@ -151,16 +151,16 @@ i2cdetect -y 1
 python3 -c "from actuators.display import display; display.write_text('TEST OK', row=0, col=4)"
 
 # 3. Test Sensors
-cd /home/naitik/jarvis && python3 tools/sensor_self_test.py
+cd /home/naitik/JARVIS-IOT && .venv/bin/python3 check_sensors.py
 
 # 4. Test Servos
-python3 tools/servo_self_test.py
+.venv/bin/python3 tools/neck_control.py
 
 # 5. Test Motors
-python3 -c "from tools.motor_tools import move_forward; move_forward('1')"
+.venv/bin/python3 tools/motor_tools.py
 
 # 6. Test Complete System
-python3 test_jarvis_display.py
+./start_jarvis.sh
 
 ╔══════════════════════════════════════════════════════════════════════════════╗
 ║                        ⚠️  CRITICAL WARNINGS                                 ║

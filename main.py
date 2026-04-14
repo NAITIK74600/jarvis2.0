@@ -1,4 +1,5 @@
 import os
+import sys
 import tkinter as tk
 from tkinter import font, scrolledtext, END
 import threading
@@ -11,17 +12,42 @@ import faulthandler
 
 
 from dotenv import load_dotenv
+
+# Global exception handler to prevent crashes
+def global_exception_handler(exc_type, exc_value, exc_traceback):
+    """Catch all uncaught exceptions and log them instead of crashing"""
+    if issubclass(exc_type, KeyboardInterrupt):
+        # Allow Ctrl+C to work normally
+        sys.__excepthook__(exc_type, exc_value, exc_traceback)
+        return
+    
+    error_msg = ''.join(traceback.format_exception(exc_type, exc_value, exc_traceback))
+    print(f"\n{'='*60}")
+    print(f"UNCAUGHT EXCEPTION - JARVIS ERROR HANDLER")
+    print(f"{'='*60}")
+    print(error_msg)
+    print(f"{'='*60}\n")
+    
+    # Try to log to file
+    try:
+        with open('/home/naitik/JARVIS-IOT/jarvis_crash.log', 'a') as f:
+            f.write(f"\n\n{'='*60}\n")
+            f.write(f"Crash at {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+            f.write(f"{'='*60}\n")
+            f.write(error_msg)
+    except:
+        pass
+
+# Install global exception handler
+sys.excepthook = global_exception_handler
+
 all_robot_tools = []
 try:
     from tools.robot_tools import all_robot_tools
 except ImportError as e:
     print(f"Warning: Could not import robot_tools: {e}")
 
-all_sensor_tools = []
-try:
-    from tools.sensor_tools import all_sensor_tools
-except ImportError as e:
-    print(f"Warning: Could not import sensor_tools: {e}")
+# The old all_sensor_tools import is removed. Tools are now created by a factory.
 
 # Provide a lightweight fallback `tool` decorator so code using `@tool` does not
 # crash at import time if LangChain isn't available yet. When LangChain is
@@ -175,7 +201,8 @@ def follow_me(_: str = "") -> str:
         from actuators.motor_controller import MotorController
         try:
             motors = MotorController()
-        except:
+        except Exception as e:
+            print(f"[MOTORS] Motor controller not available: {e}")
             motors = None
         person_follower = get_person_follower(motors, sensor_manager, multi_servo_controller)
     
@@ -263,6 +290,9 @@ def switch_mode(mode: str) -> str:
 # Deferred initialization - will be created inside init_and_run_jarvis_core()
 sensor_manager = None
 
+# --- Voice Engine (global for expo/alert tools access) ---
+voice_engine = None
+
 # --- J.A.R.V.I.S. Custom Tools ---
 # --- Core Voice Engine ---
 from core.voice_engine import VoiceEngine, list_audio_devices
@@ -321,8 +351,7 @@ def open_webpage(url: str) -> str:
 def set_servo_angle(servo_name: str, angle: int) -> str:
     """
     Sets a specific servo to a given angle.
-    - servo_name (str): The name of the servo ('neck', 'arm_l', 'arm_r').
-    - angle (int): The angle between 0 and 180 degrees.
+    neck: 30-140 (100=front, 30=right, 140=left). arm_l: 0-150 (150=down, 0=up). arm_r: 0-150 (150=down, 0=up).
     """
     try:
         angle = int(angle)
@@ -360,54 +389,6 @@ def calibrate_servo(servo_name: str) -> str:
         return f"Calibration failed for '{servo_name}': {e}"
     finally:
         lock.release()
-
-@tool
-def get_environment_readings(_: str = "") -> str:
-    """Return current temperature (C) and humidity (%) from the DHT sensor."""
-    if not sensor_manager:
-        return "Environment sensor not available. Please check DHT sensor wiring and restart Jarvis."
-    try:
-        t = sensor_manager.get_temperature()
-        h = sensor_manager.get_humidity()
-        if t is None or h is None:
-            return "Failed to read environment sensor. Please check DHT sensor wiring and try again."
-        return f"Temperature {t:.1f} °C, Humidity {h:.1f}%"
-    except Exception as e:
-        return f"Error reading environment sensor: {e}. Please check DHT sensor wiring and try again."
-
-@tool
-def get_all_sensor_readings(_: str = "") -> str:
-    """Return a combined snapshot of all sensor readings (distance, alcohol, temp, humidity, last motion)."""
-    if not sensor_manager:
-        return "Sensor manager unavailable. Please check hardware and restart Jarvis."
-    try:
-        readings = sensor_manager.get_all_readings()
-        if not readings:
-            return "No readings available."
-        def fmt(name, val, unit=""):
-            if val is None:
-                return f"{name}=N/A (check sensor)"
-            if isinstance(val, float):
-                # Choose formatting based on magnitude
-                if abs(val) >= 100:
-                    return f"{name}={val:.0f}{unit}"
-                return f"{name}={val:.2f}{unit}" if unit else f"{name}={val:.2f}"
-            return f"{name}={val}{unit}"
-        parts = [
-            fmt("distance_cm", readings.get("distance_cm"), "cm"),
-            fmt("alcohol_level_mg_l", readings.get("alcohol_level_mg_l"), "mg/L"),
-            fmt("temperature_c", readings.get("temperature_c"), "C"),
-            fmt("humidity_percent", readings.get("humidity_percent"), "%"),
-        ]
-        lm = readings.get("last_motion_timestamp")
-        if lm:
-            age = time.time() - lm
-            parts.append(f"last_motion={age:.0f}s_ago")
-        else:
-            parts.append("last_motion=none")
-        return " | ".join(parts)
-    except Exception as e:
-        return f"Error gathering sensor readings: {e}. Please check all sensor connections and try again."
 
 @tool
 def legacy_scan_environment(_: str = "") -> str:
@@ -453,7 +434,9 @@ class JarvisApp:
             font=self.main_font,
             state='disabled',
             relief=tk.FLAT,
-            borderwidth=0
+            borderwidth=0,
+            padx=5,  # Add horizontal padding to prevent character cutoff
+            pady=5   # Add vertical padding
         )
         self.log_area.pack(pady=5, fill=tk.BOTH, expand=True)
         self.log_area.tag_config('error', foreground='red', font=self.bold_font)
@@ -461,6 +444,7 @@ class JarvisApp:
         self.log_area.tag_config('user', foreground='lightgreen', font=self.bold_font)
         self.log_area.tag_config('jarvis', foreground='lightblue', font=self.bold_font)
         self.log_area.tag_config('tool', foreground='yellow')
+        self.log_area.tag_config('risk', foreground='orange', font=self.bold_font)
 
         # --- Input Frame ---
         self.input_frame = tk.Frame(self.main_frame, bg=self.bg_color)
@@ -504,11 +488,14 @@ class JarvisApp:
         self.jarvis_thread = None
         self.voice_engine = None
         self.jarvis_core = None
+        self.sensor_fusion_engine = None # Add this line
         self.user_input_queue = queue.Queue()
 
         # --- Start Processes ---
         self.root.after(100, self.process_ui_queue)
         self.start_jarvis_thread()
+        # Give entry focus so user can type immediately
+        self.root.after(500, lambda: self.entry.focus_set())
 
     def start_jarvis_thread(self):
         """Starts the main Jarvis logic in a separate thread to keep the UI responsive."""
@@ -522,16 +509,28 @@ class JarvisApp:
             self.log_message(f"You: {user_input}\n", "user")
             self.user_input_queue.put(user_input)
             self.entry.delete(0, END)
+        self.entry.focus_set()  # Keep focus on entry after send
 
     def log_message(self, message, tag=None):
         """Safely logs a message to the text area from any thread."""
-        self.log_area.configure(state='normal')
-        if tag:
-            self.log_area.insert(END, message, tag)
-        else:
-            self.log_area.insert(END, message)
-        self.log_area.configure(state='disabled')
-        self.log_area.yview(END)
+        try:
+            if message:
+                message = message.replace('\r', '').replace('\x00', '')
+                if isinstance(message, bytes):
+                    message = message.decode('utf-8', errors='ignore')
+                message = ''.join(char for char in message if char == '\n' or char == '\t' or ord(char) >= 32 or ord(char) == 10)
+            
+            self.log_area.configure(state='normal')
+            try:
+                if tag:
+                    self.log_area.insert(END, message, tag)
+                else:
+                    self.log_area.insert(END, message)
+            finally:
+                self.log_area.configure(state='disabled')
+            self.log_area.yview(END)
+        except Exception:
+            pass  # Never crash the UI from a log failure
 
     def update_status(self, text):
         """Updates the status bar text."""
@@ -545,9 +544,12 @@ class JarvisApp:
             self.status_bar.config(text="Ready", fg=self.text_fg)
 
     def process_ui_queue(self):
-        """Processes messages from the Jarvis core to update the UI."""
+        """Processes messages from the Jarvis core to update the UI.
+        Limits to 10 messages per tick so keyboard/mouse events aren't starved.
+        """
         try:
-            while not self.ui_queue.empty():
+            processed = 0
+            while not self.ui_queue.empty() and processed < 10:
                 message_type, payload = self.ui_queue.get_nowait()
                 if message_type == "log":
                     self.log_message(payload['msg'], payload.get('tag'))
@@ -557,21 +559,34 @@ class JarvisApp:
                     self.update_voice_status(payload)
                 elif message_type == "exit":
                     self.root.quit()
+                    return
+                processed += 1
+        except Exception:
+            pass
         finally:
-            self.root.after(100, self.process_ui_queue)
+            self.root.after(50, self.process_ui_queue)
 
 def init_and_run_jarvis_core(ui_queue, user_input_queue):
     """
     Initializes and runs the main Jarvis logic loop.
     This function is executed in a separate thread.
     """
+    global voice_engine
     jarvis = None
     voice_engine = None
+    sensor_fusion_engine = None
 
     def log(msg, tag=None):
         ui_queue.put(("log", {"msg": msg, "tag": tag}))
         try:
-            print(msg, end="", flush=True)
+            # Sanitize for console output
+            if msg:
+                # Remove control characters that might cause terminal corruption
+                clean_msg = msg.replace('\r', '').replace('\x00', '')
+                # Ensure it's a string
+                if isinstance(clean_msg, bytes):
+                    clean_msg = clean_msg.decode('utf-8', errors='ignore')
+                print(clean_msg, end="", flush=True)
         except Exception:
             pass
 
@@ -592,18 +607,34 @@ def init_and_run_jarvis_core(ui_queue, user_input_queue):
         
         # --- Initialize Sensor Manager ---
         global sensor_manager
+        all_sensor_tools = []
         try:
             from sensors.sensor_manager import SensorManager
+            from tools.sensor_tools import SensorToolsFactory
+            
             sensor_manager = SensorManager()
             sensor_manager.start()
             log("Sensor manager initialized.\n", "info")
             
-            # Set the sensor manager reference for sensor tools
+            # Start sensor health monitor to keep sensors active
             try:
-                from tools.sensor_tools import set_sensor_manager
-                set_sensor_manager(sensor_manager)
-            except ImportError:
-                pass  # sensor_tools not available
+                from core.sensor_health import start_health_monitor
+                health_monitor = start_health_monitor(sensor_manager, log)
+                log("Sensor health monitor started.\n", "info")
+            except Exception as health_err:
+                log(f"Health monitor warning: {health_err}\n", "warning")
+            
+            # Use the factory to create sensor tools with the correct manager instance
+            sensor_tools_factory = SensorToolsFactory(sensor_manager)
+            all_sensor_tools = sensor_tools_factory.get_tools()
+            log(f"{len(all_sensor_tools)} sensor tools created via factory.\n", "info")
+
+            # Attach sensor manager to motor tools so safety features can access it
+            try:
+                from tools import motor_tools
+                motor_tools.attach_sensor_manager(sensor_manager)
+            except Exception as attach_err:
+                log(f"Motor safety integration warning: {attach_err}\n", "warning")
                 
         except ImportError as sensor_import_err:
             log(f"Sensor modules not found: {sensor_import_err}\n", "warning")
@@ -618,11 +649,14 @@ def init_and_run_jarvis_core(ui_queue, user_input_queue):
         try:
             from actuators.display import display
             display.clear()
-            display.write_text("JARVIS", row=0, col=5)
-            display.write_text("Booting...", row=1, col=3)
+            display.write_text("JARVIS v2.0", row=0, col=3)
+            display.write_text("Starting...", row=1, col=3)
+            import time
+            time.sleep(1)
             log("Display initialized.\n", "info")
         except Exception as disp_err:
             log(f"Display init warning: {disp_err}\n", "warning")
+            display = None
         
         # --- Heavy Imports ---
         log("Loading core components...\n")
@@ -631,6 +665,7 @@ def init_and_run_jarvis_core(ui_queue, user_input_queue):
         from core.persona import persona
         from core.greeting_manager import GreetingManager
         from user_profile import user_profile
+        from core.sensor_fusion import SensorFusionEngine
         
         from tools.file_system_tools import list_files, read_file, write_file, delete_file
         from tools.memory_tools import read_from_memory, write_to_memory, delete_from_memory
@@ -640,8 +675,24 @@ def init_and_run_jarvis_core(ui_queue, user_input_queue):
         from tools.automation_tools import get_installed_apps, launch_app
         from tools.calendar_tools import get_calendar_events, create_calendar_event
         from tools.api_tools import get_weather, get_news
-        from tools.vision_tools import capture_image_and_describe
+        from tools.vision_tools import capture_image_and_describe, security_scan
         from tools.display_tools import display_text, clear_display, show_face
+        from tools.greeting_tools import greet_user, welcome_gesture, show_thinking_process
+        from tools.safety_tools import check_front_obstacle, safe_move_forward, emergency_stop
+        from tools.avoidance_tools import start_avoidance_drive, stop_avoidance_drive, get_avoidance_status
+        from tools.expo_demo_tools import (
+            start_expo_demo, stop_expo_demo, get_expo_demo_status,
+            start_alert_monitor, stop_alert_monitor,
+            greet_visitor, showcase_sensors, perform_combo, lcd_status_display,
+            start_pet_mode, stop_pet_mode,
+            enable_security_mode, disable_security_mode,
+            enable_gas_watch, enable_temp_watch,
+            get_watch_status, configure_watch,
+            explore_room, stop_exploration,
+            capture_and_analyze, identify_person, check_environment_visual,
+            guest_introduction, exit_guest_mode,
+            smart_sensor_report,
+        )
         
         # Try to import IR tools (optional - needs lirc library)
         try:
@@ -702,14 +753,6 @@ def init_and_run_jarvis_core(ui_queue, user_input_queue):
                 return "IR tools not available"
 
         log("Components loaded.\n", "info")
-        
-        # Update display
-        try:
-            display.clear()
-            display.write_text("Components", row=0, col=3)
-            display.write_text("Loaded", row=1, col=5)
-        except:
-            pass
 
         # --- LLM Provider Management ---
         llm_manager = None
@@ -733,7 +776,34 @@ def init_and_run_jarvis_core(ui_queue, user_input_queue):
         # --- Initialize Memory ---
         memory = JarvisMemory()
 
+        # --- Sensor Fusion Engine ---
+        if sensor_manager:
+            sensor_fusion_engine = SensorFusionEngine(sensor_manager, voice_engine, ui_queue)
+            sensor_fusion_engine.start()
+            log("Sensor Fusion Engine started.\n", "info")
+
+        # --- Expo Alert Monitor (auto-starts: PIR greeting + sensor alerts) ---
+        if sensor_manager:
+            try:
+                from tools.expo_demo_tools import _alert_monitor, _pet_behavior
+                _alert_monitor.start(pir_auto_greet=True)
+                log("Expo alert monitor started (PIR auto-greet active).\n", "info")
+                _pet_behavior.start()
+                log("AI pet behavior engine started.\n", "info")
+            except Exception as _alert_err:
+                log(f"Alert monitor warning: {_alert_err}\n", "warning")
+
         # --- Tool Aggregation ---
+
+        @tool
+        def get_risk_assessment(_: str = "") -> str:
+            """
+            Analyzes and returns a summary of currently active risks detected by the Sensor Fusion Engine.
+            Use this to get a high-level overview of potential hazards.
+            """
+            if sensor_fusion_engine:
+                return sensor_fusion_engine.get_risk_summary()
+            return "Sensor Fusion Engine is not active, Sir."
 
         @tool
         def warm_welcome(_: str = "") -> str:
@@ -772,22 +842,36 @@ def init_and_run_jarvis_core(ui_queue, user_input_queue):
         all_tools = [
             get_current_system_time, get_os_version, get_cpu_usage, get_ram_usage,
             open_webpage, search_web, get_ip_address, check_internet_connection,
-            set_servo_angle, calibrate_servo, get_environment_readings, get_all_sensor_readings,
+            set_servo_angle, calibrate_servo,
             scan_environment, scan_environment_custom, get_last_scan,
-            capture_image_and_describe,
+            capture_image_and_describe, security_scan,
             list_files, read_file, write_file, delete_file,
             read_from_memory, write_to_memory, delete_from_memory,
             get_installed_apps, launch_app,
             get_calendar_events, create_calendar_event, get_weather, get_news,
-            display_text, clear_display, show_face, warm_welcome,
+            display_text, clear_display, show_face,
+            greet_user, welcome_gesture, show_thinking_process,
             ir_list_remotes, ir_list_commands, ir_send_command, ir_learn_command,
             ir_record_signal, ir_send_saved_signal, ir_list_saved_signals, ir_delete_signal,
             move_forward, move_backward, turn_left, turn_right, stop_moving,
+            check_front_obstacle, safe_move_forward, emergency_stop,
+            start_avoidance_drive, stop_avoidance_drive, get_avoidance_status,
+            start_expo_demo, stop_expo_demo, get_expo_demo_status,
+            start_alert_monitor, stop_alert_monitor,
+            greet_visitor, showcase_sensors, perform_combo, lcd_status_display,
+            start_pet_mode, stop_pet_mode,
+            enable_security_mode, disable_security_mode,
+            enable_gas_watch, enable_temp_watch,
+            get_watch_status, configure_watch,
+            explore_room, stop_exploration,
+            capture_and_analyze, identify_person, check_environment_visual,
+            guest_introduction, exit_guest_mode,
+            smart_sensor_report,
             track_face, stop_face_tracking, follow_me, stop_following, get_tracking_status,
-            get_mode_status, switch_mode,
+            get_mode_status, switch_mode, get_risk_assessment,
         ]
         all_tools.extend(all_robot_tools)
-        all_tools.extend(all_sensor_tools)
+        all_tools.extend(all_sensor_tools)  # Includes get_environment_readings, get_all_sensor_readings, etc.
 
         if os.getenv("JARVIS_DEBUG_TOOLS") == "1":
             try:
@@ -800,6 +884,23 @@ def init_and_run_jarvis_core(ui_queue, user_input_queue):
 
         offline_logger = (lambda msg: log(f"[Offline] {msg}\n", "info")) if llm_manager is None else None
         offline_responder = OfflineResponder(all_tools, logger=offline_logger)
+
+
+        # --- Interactive Mode State ---
+        interactive_mode = False
+        def set_interactive_mode(state: bool):
+            nonlocal interactive_mode
+            interactive_mode = state
+            if interactive_mode:
+                log("[MODE] Interactive mode ON: All sensors and functions are now active!\n", "info")
+                update_status("Interactive mode ON: All sensors and functions active!")
+            else:
+                log("[MODE] Interactive mode OFF: Normal operation.\n", "info")
+                update_status("Interactive mode OFF: Normal operation.")
+
+        # Patch responder to allow toggling interactive mode
+        offline_responder.set_interactive_mode = set_interactive_mode
+        offline_responder.get_interactive_mode = lambda: interactive_mode
 
         # --- Initialize Jarvis Core ---
         jarvis = JarvisCore(
@@ -835,7 +936,7 @@ def init_and_run_jarvis_core(ui_queue, user_input_queue):
                 try:
                     from tools.display_response import show_listening
                     show_listening()
-                except:
+                except Exception:
                     pass
                 
                 # Quick acknowledgment for faster perceived response (optional)
@@ -870,19 +971,31 @@ def init_and_run_jarvis_core(ui_queue, user_input_queue):
                         daemon=True
                     )
                     display_thread.start()
-                except:
+                except Exception:
                     pass
 
                 # SPEAK the response (TTS generation happens here)
                 if voice_engine and response_text:
-                    # Don't prefix with provider name in fallback
-                    voice_engine.speak(response_text)
+                    try:
+                        # Don't prefix with provider name in fallback
+                        voice_engine.speak(response_text)
+                    except Exception as speak_err:
+                        log(f"Speech error: {speak_err}\n", "warning")
                     
+            except KeyboardInterrupt:
+                raise  # Don't catch Ctrl+C
             except Exception as e:
                 error_msg = f"Error processing voice input: {e}"
                 log(f"{error_msg}\n", "error")
-                if voice_engine:
-                    voice_engine.speak("Sorry Sir, I encountered an error processing that.")
+                # Log traceback for debugging
+                import traceback
+                log(f"Traceback: {traceback.format_exc()}\n", "error")
+                try:
+                    if voice_engine:
+                        voice_engine.speak("Sorry Sir, I encountered an error processing that.")
+                except Exception:
+                    pass  # Don't crash on error recovery
+                update_status("Ready (recovered from error)")
 
         # --- Voice Engine Initialization ---
         try:
@@ -925,7 +1038,32 @@ def init_and_run_jarvis_core(ui_queue, user_input_queue):
                 display.show_face('happy')
             except Exception:
                 pass
-            time.sleep(1)
+            time.sleep(0.5)
+            
+            # Quick system status on LCD (non-blocking)
+            try:
+                from actuators.multi_servo_controller import multi_servo_controller
+                neck = multi_servo_controller.get_servo('neck')
+                servo_ok = neck and hasattr(neck, 'pi') and neck.pi
+            except Exception:
+                servo_ok = False
+
+            sensor_count = 0
+            if sensor_manager:
+                for attr in ('pir_sensor', 'ultrasonic_sensor', 'dht_sensor',
+                             'ir_left', 'ir_right', 'mq3_sensor'):
+                    if getattr(sensor_manager, attr, None):
+                        sensor_count += 1
+
+            display.clear()
+            display.write_text(
+                "Servo:" + ("OK" if servo_ok else "OFF"),
+                row=0, col=0)
+            display.write_text(
+                f"Sensors:{sensor_count}/6",
+                row=1, col=0)
+            time.sleep(1.0)
+            
             try:
                 display.show_face('neutral')
             except Exception:
@@ -944,6 +1082,15 @@ def init_and_run_jarvis_core(ui_queue, user_input_queue):
             try:
                 user_input = user_input_queue.get(timeout=1.0)
                 if user_input:
+                    # Check for interactive mode toggle
+                    if user_input.strip().lower() in ["jarvis interactive mode on", "interactive mode on", "enable interactive mode"]:
+                        set_interactive_mode(True)
+                        log("Interactive mode enabled by user command.\n", "info")
+                        continue
+                    elif user_input.strip().lower() in ["jarvis interactive mode off", "interactive mode off", "disable interactive mode"]:
+                        set_interactive_mode(False)
+                        log("Interactive mode disabled by user command.\n", "info")
+                        continue
                     log(f"Processing: '{user_input}'\n", "info")
                     update_status("Thinking...")
                     response_payload = jarvis.get_response(user_input)
@@ -999,7 +1146,15 @@ def init_and_run_jarvis_core(ui_queue, user_input_queue):
         except Exception as e:
             log(f"Error stopping voice engine: {e}\n", "error")
         
-        # Step 2: Cleanup Jarvis core
+        # Step 2: Stop Sensor Fusion Engine
+        try:
+            if sensor_fusion_engine:
+                sensor_fusion_engine.stop()
+                log("Sensor Fusion Engine stopped.\n", "info")
+        except Exception as e:
+            log(f"Error stopping Sensor Fusion Engine: {e}\n", "error")
+
+        # Step 3: Cleanup Jarvis core
         try:
             if jarvis:
                 jarvis.cleanup()
@@ -1007,7 +1162,15 @@ def init_and_run_jarvis_core(ui_queue, user_input_queue):
         except Exception as e:
             log(f"Error cleaning up Jarvis core: {e}\n", "error")
         
-        # Step 3: Stop sensors (uses GPIO)
+        # Step 3.5: Stop sensor health monitor
+        try:
+            from core.sensor_health import stop_health_monitor
+            stop_health_monitor()
+            log("Sensor health monitor stopped.\n", "info")
+        except Exception as e:
+            log(f"Error stopping health monitor: {e}\n", "error")
+        
+        # Step 4: Stop sensors (uses GPIO)
         try:
             if sensor_manager:
                 sensor_manager.stop()
@@ -1015,7 +1178,7 @@ def init_and_run_jarvis_core(ui_queue, user_input_queue):
         except Exception as e:
             log(f"Error stopping sensors: {e}\n", "error")
         
-        # Step 4: Cleanup motor controller (uses GPIO/PWM)
+        # Step 5: Cleanup motor controller (uses GPIO/PWM)
         try:
             import sys as _sys
             if 'tools.motor_tools' in _sys.modules:
@@ -1029,7 +1192,37 @@ def init_and_run_jarvis_core(ui_queue, user_input_queue):
         except Exception as e:
             log(f"Error cleaning up motor controller: {e}\n", "error")
         
-        # Step 5: Cleanup display (uses GPIO/I2C)
+        # Step 5.5: Stop avoidance driver (uses motors)
+        try:
+            import sys as _sys
+            if 'tools.avoidance_tools' in _sys.modules:
+                _avoidance = _sys.modules.get('tools.avoidance_tools')
+                if _avoidance is not None and hasattr(_avoidance, 'driver'):
+                    try:
+                        if _avoidance.driver.is_running():
+                            _avoidance.driver.stop()
+                            log("Avoidance driver stopped.\n", "info")
+                    except Exception as _a_e:
+                        log(f"Avoidance cleanup warning: {_a_e}\n", "error")
+        except Exception as e:
+            log(f"Error stopping avoidance driver: {e}\n", "error")
+        
+        # Step 5.6: Stop expo demo (uses motors and servos)
+        try:
+            import sys as _sys
+            if 'tools.expo_demo_tools' in _sys.modules:
+                _demo = _sys.modules.get('tools.expo_demo_tools')
+                if _demo is not None and hasattr(_demo, 'demo'):
+                    try:
+                        if _demo.demo.is_running():
+                            _demo.demo.stop()
+                            log("Expo demo stopped.\n", "info")
+                    except Exception as _d_e:
+                        log(f"Expo demo cleanup warning: {_d_e}\n", "error")
+        except Exception as e:
+            log(f"Error stopping expo demo: {e}\n", "error")
+        
+        # Step 6: Cleanup display (uses GPIO/I2C)
         try:
             import sys as _sys
             if 'actuators.display' in _sys.modules:
@@ -1043,7 +1236,7 @@ def init_and_run_jarvis_core(ui_queue, user_input_queue):
         except Exception as e:
             log(f"Error cleaning up display: {e}\n", "error")
         
-        # Step 6: Finally cleanup servos (closes pigpio connection)
+        # Step 7: Finally cleanup servos (closes pigpio connection)
         # Servos use pigpio, NOT RPi.GPIO, so they're independent
         try:
             multi_servo_controller.cleanup()
@@ -1051,7 +1244,7 @@ def init_and_run_jarvis_core(ui_queue, user_input_queue):
         except Exception as e:
             log(f"Error cleaning up servos: {e}\n", "error")
         
-        # Step 7: LAST - Cleanup GPIO (after all GPIO-using hardware is done)
+        # Step 8: LAST - Cleanup GPIO (after all GPIO-using hardware is done)
         try:
             if hardware_manager:
                 hardware_manager.cleanup()

@@ -1,0 +1,9 @@
+# Bluetooth Microphone Configuration
+# Set the preferred Bluetooth microphone device
+
+# Options:
+# - auto (default): Use first available Bluetooth input
+# - device_address: Use specific device (e.g., bluez_input.08:12:87:52:FF:9D)
+
+PREFERRED_MIC="bluez_input.08:12:87:52:FF:9D"
+DEVICE_NAME="OnePlus Nord Buds 3"

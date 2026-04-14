@@ -54,8 +54,10 @@ def main():
         # --- Initialize Sensor Manager (Optional) ---
         try:
             from sensors.sensor_manager import SensorManager
+            from tools import motor_tools
             sensor_manager = SensorManager()
             sensor_manager.start()
+            motor_tools.attach_sensor_manager(sensor_manager)
             print("[✓] Sensor manager initialized")
         except Exception as e:
             print(f"[!] Sensors not available: {e}")

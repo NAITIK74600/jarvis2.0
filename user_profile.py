@@ -3,7 +3,8 @@
 # will use to provide personalized and context-aware assistance.
 
 PROFILE_DATA = {
-    "name": "Naitik Raj",
+    "name": "Naitik",
+    "full_name": "Naitik Kumar",
     "preferred_name": "Sir",  # How Jarvis should address you (Tony Stark style)
     "dob": "2002-09-09",
     "birth_place": "Patna, Bihar, India",
@@ -17,8 +18,15 @@ PROFILE_DATA = {
         "mca": {
             "college": "Chandigarh University",
             "specialization": "AI & ML",
-            "current_semester": "3rd"
+            "current_semester": "3rd",
+            "student_id": "24MCI10184"
         }
+    },
+    "contact": {
+        "email": "igxnaitik@gmail.com",
+        "phone": "+91 7488842132",
+        "github": "naitikraj",
+        "linkedin": "https://linkedin.com/in/naitik-raj"
     },
     "technical_skills": {
         "programming_languages": ["Python", "Java", "C++", "JavaScript"],
@@ -76,13 +84,15 @@ PROFILE_DATA = {
 }
 
 # --- Maintain compatibility with existing code by setting legacy variables ---
-FULL_NAME = PROFILE_DATA.get("name", "Naitik Kumar")
+FULL_NAME = PROFILE_DATA.get("full_name", PROFILE_DATA.get("name", "Naitik Kumar"))
 PREFERRED_NAME = PROFILE_DATA.get("name", "Naitik").split(" ")[0] # Use first name
 COLLEGE_NAME = PROFILE_DATA.get("education", {}).get("mca", {}).get("college", "[Your College Name]")
 PROGRAM_DEPARTMENT = PROFILE_DATA.get("education", {}).get("mca", {}).get("specialization", "[Your Program or Department]")
-STUDENT_ID = "[24mci10184]" # This was not in the new data, so it remains a placeholder
-EMAIL_ADDRESS = "[igxnaitik@gmail.com]" # Placeholder
-PHONE_NUMBER = "[7488842132]" # Placeholder
+STUDENT_ID = PROFILE_DATA.get("education", {}).get("mca", {}).get("student_id", "24MCI10184")
+EMAIL_ADDRESS = PROFILE_DATA.get("contact", {}).get("email", "igxnaitik@gmail.com")
+PHONE_NUMBER = PROFILE_DATA.get("contact", {}).get("phone", "+91 7488842132")
+GITHUB_USERNAME = PROFILE_DATA.get("contact", {}).get("github", "naitikraj")
+LINKEDIN_URL = PROFILE_DATA.get("contact", {}).get("linkedin", "https://linkedin.com/in/naitik-raj")
 
 # Export user_profile dictionary for compatibility with main.py
 user_profile = PROFILE_DATA

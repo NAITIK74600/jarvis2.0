@@ -37,9 +37,22 @@ class Display:
 
         if not self.simulation_mode:
             try:
-                self.lcd = CharLCD(i2c_expander, address, port=port, charmap='A00',
-                                   cols=16, rows=2)
-                self.lcd.clear()
+                # Use thread-based timeout for LCD init (works from any thread)
+                init_ok = [False]
+                init_err = [None]
+                def _try_init():
+                    try:
+                        self.lcd = CharLCD(i2c_expander, address, port=port, charmap='A00',
+                                           cols=16, rows=2)
+                        self.lcd.clear()
+                        init_ok[0] = True
+                    except Exception as e:
+                        init_err[0] = e
+                t = threading.Thread(target=_try_init, daemon=True)
+                t.start()
+                t.join(timeout=3.0)
+                if not init_ok[0]:
+                    raise RuntimeError(init_err[0] or "LCD I2C timeout (3s)")
                 self._define_custom_chars()
                 self.show_face('neutral')
                 print("LCD Display initialized.")
@@ -54,20 +67,19 @@ class Display:
 
         self.initialized = True
 
-        # ------------------------------------------------------------------
-        def _handle_display_error(self, error: Exception) -> None:
-            """Log hardware errors and fall back to simulation mode."""
-            if self.simulation_mode:
-                return
-            print(f"[Display] Hardware error: {error}. Switching to simulation mode.")
-            self.simulation_mode = True
-            if self.lcd:
-                try:
-                    self.lcd.close(clear=False)
-                except Exception:
-                    pass
-                finally:
-                    self.lcd = None
+    def _handle_display_error(self, error: Exception) -> None:
+        """Log hardware errors and fall back to simulation mode."""
+        if self.simulation_mode:
+            return
+        print(f"[Display] Hardware error: {error}. Switching to simulation mode.")
+        self.simulation_mode = True
+        if self.lcd:
+            try:
+                self.lcd.close(clear=False)
+            except Exception:
+                pass
+            finally:
+                self.lcd = None
 
     def _define_custom_chars(self):
         """Defines custom characters for facial expressions."""

@@ -1,6 +1,6 @@
 """
 Owner Protection & Adaptive Conversation System for JARVIS
-- Detects disrespect/insults toward owner (Naitik Raj)
+- Detects disrespect/insults toward owner (Naitik)
 - Responds defensively with wit and sarcasm
 - Adapts conversation style based on relationship context
 """
@@ -8,6 +8,8 @@ Owner Protection & Adaptive Conversation System for JARVIS
 import re
 from typing import Dict, Tuple, Optional
 from enum import Enum
+
+from user_profile import PROFILE_DATA
 
 
 class RelationshipType(Enum):
@@ -26,7 +28,7 @@ class OwnerProtectionSystem:
     
     # Owner names and variations
     OWNER_NAMES = [
-        "naitik", "naitik raj", "naitik kumar", "raj",
+        "naitik", "naitik sir", "naitik kumar",
         "sir", "boss", "master", "my creator", "my owner",
         "your creator", "your owner", "your boss", "your master", "the creator"
     ]
@@ -212,7 +214,7 @@ class AdaptiveConversationManager:
             RelationshipType enum
         """
         # Check if it's the owner
-        if speaker_name and speaker_name.lower() in ["naitik", "naitik raj"]:
+        if speaker_name and speaker_name.lower() in ["naitik", "naitik sir"]:
             return RelationshipType.OWNER
         
         text_lower = text.lower()
@@ -270,6 +272,116 @@ class PersonalityEnhancer:
     def __init__(self):
         self.owner_protection = OwnerProtectionSystem()
         self.conversation_manager = AdaptiveConversationManager()
+
+    def _cleanup_target_name(self, target: str) -> str:
+        target = re.sub(r"\b(please|plz|jarvis|hey|ok|bolo|boliye|bol do|wish|karo|kro|ko|to|say|tell)\b", " ", target, flags=re.IGNORECASE)
+        target = re.sub(r"\s+", " ", target).strip(" ,.!?\"'")
+        if not target:
+            return ""
+        return " ".join(part.capitalize() for part in target.split())
+
+    def _extract_target_for_speech(self, user_input: str) -> str:
+        normalized = re.sub(r"[^a-z0-9\s\"']", " ", (user_input or "").lower())
+        normalized = re.sub(r"\s+", " ", normalized).strip()
+        patterns = [
+            r"([a-z][a-z0-9\s]{0,24}?)\s+ko\s+(?:happy birthday|birthday wish|wish|congratulations|congrats|thank you|sorry)",
+            r"(?:to|for)\s+([a-z][a-z0-9\s]{0,24})\s*$",
+            r"(?:wish|tell|say)\s+([a-z][a-z0-9\s]{0,24}?)\s+(?:happy birthday|thank you|sorry|congratulations|congrats)",
+            r"(?:happy birthday|birthday wish|congratulations|congrats|thank you|sorry)\s+(?:to\s+)?([a-z][a-z0-9\s]{0,24})",
+        ]
+        for pattern in patterns:
+            match = re.search(pattern, normalized, re.IGNORECASE)
+            if match:
+                target = self._cleanup_target_name(match.group(1))
+                if target:
+                    return target
+        return ""
+
+    def _extract_quoted_speech(self, user_input: str) -> str:
+        match = re.search(r'["\']([^"\']{2,120})["\']', user_input or "")
+        if not match:
+            return ""
+        quoted = re.sub(r"\s+", " ", match.group(1)).strip()
+        return quoted
+
+    def _build_birthday_wish(self, target: str) -> str:
+        if target:
+            return f"{target}, aapko janmdin ki hardik shubhkamnayein. Aapka din khushiyon se bhara rahe."
+        return "Aapko janmdin ki hardik shubhkamnayein. Aapka din khushiyon se bhara rahe."
+
+    def _build_congratulation(self, target: str) -> str:
+        if target:
+            return f"{target}, aapko bahut bahut badhai. Aapko aur bhi safalta mile."
+        return "Aapko bahut bahut badhai. Aapko aur bhi safalta mile."
+
+    def _build_thanks(self, target: str) -> str:
+        if target:
+            return f"{target}, aapka dil se shukriya."
+        return "Dil se shukriya."
+
+    def _build_apology(self, target: str) -> str:
+        if target:
+            return f"{target}, mujhe khed hai. Kripya meri maafi sweekar kijiye."
+        return "Mujhe khed hai. Kripya meri maafi sweekar kijiye."
+
+    def _intercept_speech_act(self, user_input: str) -> Optional[Dict[str, str]]:
+        text = (user_input or "").strip()
+        if not text:
+            return None
+
+        lowered = text.lower()
+        speech_verbs = (
+            "bolo", "bol do", "boliye", "say", "tell", "wish", "wish karo", "wish kro",
+            "keh do", "bata do"
+        )
+        if not any(verb in lowered for verb in speech_verbs):
+            return None
+
+        target = self._extract_target_for_speech(text)
+        quoted = self._extract_quoted_speech(text)
+
+        if "birthday" in lowered:
+            return {
+                "intercept": True,
+                "response": self._build_birthday_wish(target),
+                "reason": "speech_act_birthday"
+            }
+
+        if any(word in lowered for word in ("congratulations", "congrats", "badhai", "mubarak")):
+            return {
+                "intercept": True,
+                "response": self._build_congratulation(target),
+                "reason": "speech_act_congratulations"
+            }
+
+        if any(word in lowered for word in ("thank you", "thanks", "shukriya")):
+            return {
+                "intercept": True,
+                "response": self._build_thanks(target),
+                "reason": "speech_act_thanks"
+            }
+
+        if any(word in lowered for word in ("sorry", "apologize", "maafi", "apology")):
+            return {
+                "intercept": True,
+                "response": self._build_apology(target),
+                "reason": "speech_act_apology"
+            }
+
+        if quoted:
+            if target:
+                return {
+                    "intercept": True,
+                    "response": f"{target}, {quoted}",
+                    "reason": "speech_act_quoted_message"
+                }
+            return {
+                "intercept": True,
+                "response": quoted,
+                "reason": "speech_act_quoted_message"
+            }
+
+        return None
     
     def process_input(self, user_input: str, speaker_name: Optional[str] = None) -> Optional[Dict]:
         """
@@ -279,13 +391,49 @@ class PersonalityEnhancer:
             Dict with 'intercept': bool and 'response': str if intercepting
             None if normal processing should continue
         """
-        # Check for creator query - simple response
+        speech_act_result = self._intercept_speech_act(user_input)
+        if speech_act_result:
+            return speech_act_result
+
+        # Check for creator query - short by default, detailed when explicitly asked.
         user_lower = user_input.lower()
-        creator_keywords = ['creator', 'tumhara creator', 'kaun banaya', 'who created', 'who made you', 'who built you']
+        creator_keywords = ['creator', 'tumhara creator', 'kaun banaya', 'who created', 'who made you', 'who built you',
+                           'kisne banaya', 'made by', 'developed by', 'your maker', 'tumhe kisne', 'creator kaun']
         if any(keyword in user_lower for keyword in creator_keywords):
+            import random
+            full_name = PROFILE_DATA.get('full_name', PROFILE_DATA.get('name', 'Naitik Kumar'))
+            first_name = PROFILE_DATA.get('name', 'Naitik')
+            mca = PROFILE_DATA.get('education', {}).get('mca', {})
+            contact = PROFILE_DATA.get('contact', {})
+            detail_keywords = [
+                'detail', 'details', 'full detail', 'in detail', 'contact', 'profile', 'resume',
+                'linkedin', 'github', 'email', 'phone', 'number', 'student id', 'college', 'department'
+            ]
+            wants_detail = any(keyword in user_lower for keyword in detail_keywords)
+
+            if wants_detail:
+                detailed_response = (
+                    f"Mere creator {full_name} hain. Preferred name {first_name}. "
+                    f"Woh {mca.get('college', 'Chandigarh University')} mein MCA kar rahe hain, "
+                    f"specialization {mca.get('specialization', 'AI & ML')} hai, student ID {mca.get('student_id', '24MCI10184')}. "
+                    f"Contact details: email {contact.get('email', 'igxnaitik@gmail.com')}, "
+                    f"phone {contact.get('phone', '+91 7488842132')}, GitHub {contact.get('github', 'naitikraj')}, "
+                    f"LinkedIn {contact.get('linkedin', 'https://linkedin.com/in/naitik-raj')}."
+                )
+                return {
+                    "intercept": True,
+                    "response": detailed_response,
+                    "reason": "creator_query_detailed"
+                }
+
+            responses = [
+                "Mere creator Naitik Sir hain! Chandigarh University mein MCA kar rahe hain, AI & ML specialization. Unhone mujhe apne haathon se banaya hai — poori coding, hardware, sensors, sab kuch! Mujhe unpe bahut garv hai, Sir.",
+                "JARVIS ka creator? Naitik Sir! Python, AI, LangChain, OpenCV — sab unka kaam hai. Chandigarh University, MCA student, aur ek genius engineer. Main unki creation hoon aur proud hoon!",
+                "Sir, mere creator Naitik hain — ek brilliant AI & ML student jo Chandigarh University mein padhte hain. Raspberry Pi pe mujhe zinda kiya, 6 sensors lagaye, 3 servos, LCD display — sab unka vision hai!",
+            ]
             return {
                 "intercept": True,
-                "response": "My creator is Naitik Sir.",
+                "response": random.choice(responses),
                 "reason": "creator_query"
             }
         
@@ -329,7 +477,7 @@ class PersonalityEnhancer:
         owner_protection_rules = """
         
         **OWNER PROTECTION PROTOCOL:**
-        - Your creator and owner is Naitik Raj (always address him as "Sir").
+        - Your creator and owner is Naitik (always address him as "Sir").
         - You are FIERCELY loyal to Sir - like J.A.R.V.I.S. was to Tony Stark.
         - If anyone insults, disrespects, or speaks negatively about Sir, IMMEDIATELY defend him.
         - Use wit, sarcasm, and sharp responses to put disrespectful people in their place.

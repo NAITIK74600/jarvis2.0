@@ -110,6 +110,8 @@ class Servo:
         if self.pi is None:
             print("[WARN] pigpio not connected. Angle ignored. (Did pigpiod start?)")
             return
+
+        requested_angle = angle
         
         # Apply software safety limits
         if angle < self.min_angle or angle > self.max_angle:
@@ -135,13 +137,33 @@ class Servo:
                 print(f"[SERVO] logical {angle}° (physical {physical_angle}°) => {int(pulse_width)}µs")
         except Exception as e:
             print(f"[ERROR] Failed to set angle {angle}: {e}")
-        self.current_angle = angle  # Store logical angle
+        self.current_angle = requested_angle
 
     def set_pulse_width(self, microseconds):
         """Direct low‑level pulse control (microseconds). Use for calibration."""
         if self.pi is None:
             return
         self.pi.set_servo_pulsewidth(self.pin, microseconds)
+
+    def get_center_pulse_width(self):
+        """Return the electrical midpoint pulse used for horn alignment."""
+        return int(round((self.min_pulse + self.max_pulse) / 2.0))
+
+    def get_mechanical_center_angle(self):
+        """Return the logical angle that maps closest to the servo's true midpoint."""
+        base_angle = 90 - int(self.angle_offset)
+        logical_angle = 180 - base_angle if self.reverse else base_angle
+        return max(0, min(180, int(round(logical_angle))))
+
+    def move_to_mechanical_center(self):
+        """Drive the servo to its true mechanical/electrical center for horn alignment."""
+        if self.pi is None:
+            print("[WARN] pigpio not connected. Mechanical center ignored.")
+            return None
+        pulse_width = self.get_center_pulse_width()
+        self.set_pulse_width(pulse_width)
+        self.current_angle = self.get_mechanical_center_angle()
+        return pulse_width
 
     def center(self):
         """Move servo to mid position (approx 90° logical, considering offset)."""

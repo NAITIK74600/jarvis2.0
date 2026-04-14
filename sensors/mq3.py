@@ -1,51 +1,100 @@
 from core.hardware_manager import hardware_manager
 import random
 import time
-import RPi.GPIO as GPIO
+import os
+
+try:
+    import RPi.GPIO as GPIO
+except Exception:
+    GPIO = None
+
 
 class MQ3:
-    def __init__(self, digital_pin=6):
-        self.digital_pin = digital_pin
-        self.simulation_mode = hardware_manager.simulation_mode
-        
-        if not self.simulation_mode:
-            GPIO.setmode(GPIO.BCM)
-            GPIO.setup(self.digital_pin, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
-            print(f"MQ-3 Alcohol Sensor initialized on digital GPIO pin {self.digital_pin}")
-        else:
-            print("MQ-3 Alcohol Sensor initialized in simulation mode.")
+    """MQ-3 alcohol gas sensor — digital D0 output.
 
-    def read_alcohol_detected(self):
-        """
-        Reads the digital output pin.
-        Returns True if alcohol is detected (pin is HIGH), False otherwise.
+    Hardware note:
+    Most MQ-3 breakout boards invert the D0 signal:
+        D0 LOW  → gas/alcohol concentration ABOVE threshold (DETECTED)
+        D0 HIGH → concentration below threshold (CLEAR)
+    This is set by ACTIVE_LOW=true (default).
+    If your board drives D0 HIGH on detect, set MQ3_ACTIVE_LOW=false in .env.
+
+    Confirmation debounce:
+    A single read is unreliable.  We sample N times and require a majority
+    before reporting a detection.  This prevents false alarms from noise.
+    """
+
+    def __init__(self, digital_pin=26):
+        self.digital_pin = digital_pin
+        self.simulation_mode = hardware_manager.simulation_mode or GPIO is None
+        # Most breakout boards: LOW = gas detected
+        self._active_low = os.getenv('MQ3_ACTIVE_LOW', 'true').lower() in ('true', '1', 'yes')
+        # Confirmation: require this many matching reads out of _confirm_total
+        self._confirm_reads = max(1, int(os.getenv('MQ3_CONFIRM_READS', '5')))
+        self._confirm_total = max(self._confirm_reads, int(os.getenv('MQ3_CONFIRM_TOTAL', '7')))
+
+        if not self.simulation_mode:
+            # Use pull-up, since most modules drive D0 LOW when triggered
+            GPIO.setup(self.digital_pin, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+            print(f"MQ-3 initialized on GPIO {self.digital_pin} "
+                  f"(active_low={self._active_low}, confirm {self._confirm_reads}/{self._confirm_total})")
+        else:
+            print("MQ-3 initialized (simulation mode)")
+
+    def _read_raw_pin(self) -> bool:
+        """Read D0 pin and apply active-low inversion."""
+        if GPIO is None or self.simulation_mode:
+            return random.random() < 0.05  # 5% simulation trigger rate
+        pin_high = GPIO.input(self.digital_pin) == GPIO.HIGH
+        # active_low: pin LOW means DETECTED → return True when pin is LOW
+        return (not pin_high) if self._active_low else pin_high
+
+    def read_alcohol_detected(self) -> bool:
+        """Returns True if alcohol is confirmed detected.
+
+        Samples _confirm_total times and requires at least _confirm_reads
+        positive reads for a confirmation (majority vote).
         """
         if self.simulation_mode:
-            detected = random.choice([True, False])
-            # print(f"Simulated alcohol detection: {'Yes' if detected else 'No'}")
-            return detected
+            return random.random() < 0.05
 
-        # The D0 pin on the module goes HIGH when the threshold is exceeded.
-        if GPIO.input(self.digital_pin) == GPIO.HIGH:
-            return True
-        else:
-            return False
+        positives = 0
+        for _ in range(self._confirm_total):
+            if self._read_raw_pin():
+                positives += 1
+            time.sleep(0.005)  # 5 ms between samples
+        return positives >= self._confirm_reads
 
     def calibrate(self):
-        """
-        Simulates a calibration period for the sensor to warm up.
-        With a digital pin, this is less about stabilizing readings and more about just letting the heater work.
-        """
-        print("Calibrating MQ-3 sensor (warming up)... Please wait 20 seconds.")
+        """Let sensor heater reach operating temperature."""
+        print("MQ-3: warming up heater (20 seconds)...")
         if not self.simulation_mode:
-            time.sleep(20)
-        print("Calibration complete.")
+            for i in range(20, 0, -1):
+                print(f"  {i}s remaining...", end='\r', flush=True)
+                time.sleep(1)
+        print("\nMQ-3: warm-up complete.")
 
     def close(self):
-        """
-        No action needed for digital GPIO reading, but method kept for consistency.
-        """
-        print("MQ-3 sensor resources released.")
+        pass
+
+
+if __name__ == '__main__':
+    import RPi.GPIO as GPIO
+    DIGITAL_PIN = int(os.getenv('MQ3_DIGITAL_PIN', '26'))
+    print(f"--- MQ-3 Test on GPIO {DIGITAL_PIN} ---")
+    GPIO.setmode(GPIO.BCM)
+    GPIO.setup(DIGITAL_PIN, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+    try:
+        while True:
+            raw = GPIO.input(DIGITAL_PIN)
+            detected = (raw == GPIO.LOW)  # active LOW
+            print(f"PIN={raw} → {'ALCOHOL DETECTED' if detected else 'Clear'}")
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        GPIO.cleanup()
+
 
 if __name__ == '__main__':
     # This block is for direct execution and testing only.

@@ -1,0 +1,24 @@
+[Unit]
+Description=JARVIS IoT Assistant Web UI
+After=network-online.target pigpiod.service
+Wants=network-online.target pigpiod.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/naitik/JARVIS-IOT
+Environment=PULSE_SERVER=unix:/run/user/1000/pulse/native
+Environment=HOME=/home/naitik
+Environment=PATH=/home/naitik/JARVIS-IOT/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=PYTHONUNBUFFERED=1
+ExecStartPre=/bin/bash -c 'pgrep -x pigpiod || pigpiod -t 0'
+ExecStart=/home/naitik/JARVIS-IOT/.venv/bin/python3 /home/naitik/JARVIS-IOT/web_ui.py
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+KillSignal=SIGINT
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

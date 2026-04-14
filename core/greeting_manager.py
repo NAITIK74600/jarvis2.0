@@ -45,38 +45,57 @@ class GreetingManager:
 
     def _intro_line(self) -> str:
         bucket = self._time_bucket()
-        opening_options = [
-            f"Good {bucket}, {self.user_name}.",
-            f"Happy {bucket}, {self.user_name}.",
-            f"Greetings this {bucket}, {self.user_name}.",
-        ]
+        if bucket == "morning":
+            opening_options = [
+                f"Good morning, {self.user_name}. Rise and shine — JARVIS is online.",
+                f"Morning, {self.user_name}. All systems powered up and at your command.",
+                f"Good morning, {self.user_name}. Another day, another mission.",
+            ]
+        elif bucket == "afternoon":
+            opening_options = [
+                f"Good afternoon, {self.user_name}. JARVIS reporting for duty.",
+                f"Afternoon, {self.user_name}. Systems are green across the board.",
+                f"Good afternoon, {self.user_name}. Back online and ready to assist.",
+            ]
+        elif bucket == "evening":
+            opening_options = [
+                f"Good evening, {self.user_name}. JARVIS is fully operational.",
+                f"Evening, {self.user_name}. All protocols are active.",
+                f"Good evening, {self.user_name}. Standing by for your directives.",
+            ]
+        else:
+            opening_options = [
+                f"Burning the midnight oil, {self.user_name}? JARVIS is wide awake.",
+                f"Late night session, {self.user_name}. All systems nominal.",
+                f"Night mode active, {self.user_name}. JARVIS at your service.",
+            ]
         return random.choice(opening_options)
 
     def _status_line(self, system_status: Optional[str]) -> str:
         if system_status:
-            return f"Systems check: {system_status}."
+            return system_status
         status_options = [
-            "All diagnostics report green lights.",
-            "Core modules are synchronised and ready.",
-            "Power, sensors, and communications are nominal.",
+            "Sensors are calibrated. Motors responding. Display is live.",
+            "All subsystems initialized. Running full diagnostics — everything checks out.",
+            "Hardware diagnostics complete. Sensors, servos, and communications — all green.",
         ]
         return random.choice(status_options)
 
     def _ready_prompt(self) -> str:
         prompts = [
-            "How shall we begin?",
-            "Ready when you are.",
-            "Give me the first directive when you're set.",
-            "Standing by for your command.",
+            "What's the mission today, Sir?",
+            "Awaiting your command.",
+            "What shall we tackle first?",
+            "Your move, Sir.",
         ]
         return random.choice(prompts)
 
     def _display_lines(self, bucket: str) -> List[str]:
-        top = f"Jarvis Online"
+        top = "J.A.R.V.I.S."
         bottom_options = [
+            "Systems Online",
             f"Good {bucket.title()}!",
-            f"Hello {self.user_name}",
-            "Standing by",
+            "Ready Sir!",
         ]
         bottom = random.choice(bottom_options)
         # Ensure 16 character max per LCD row.
@@ -91,7 +110,7 @@ class GreetingManager:
         speech_lines = [
             intro,
             status_line,
-            f"We are in the {self.location_hint}. {prompt}",
+            prompt,
         ]
 
         log_line = f"{intro} {status_line} {prompt}".strip()

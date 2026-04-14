@@ -7,10 +7,6 @@ import shutil
 import subprocess
 import tempfile
 import traceback
-try:
-    import pyttsx3
-except ImportError:
-    pyttsx3 = None  # Optional - fallback TTS engine
 from dotenv import load_dotenv
 from vosk import Model, KaldiRecognizer
 import pyaudio
@@ -61,21 +57,29 @@ class VoiceEngine:
         self.wake_word = wake_word.lower() if wake_word else None  # None = no wake word needed
         self.wake_word_activation_callback = wake_word_activation_callback
         self.transcript_callback = transcript_callback
-        self.tts_backend = None  # 'piper', 'pyttsx3', or 'gtts'
+        self.tts_backend = None  # 'piper' or 'gtts'
         self.piper_model_path = None
         self.piper_config_path = None
         self.piper_speaker_id = None
         self.tts_engine = self._init_tts()
-        
-        # Keep reference for pyttsx3 if available for fast local TTS
-        self.pyttsx3_engine = self.tts_engine if self.tts_backend == 'pyttsx3' else None
-        
+
         # Speech synchronization
         self._speech_lock = threading.Lock()
         self._is_speaking = False
+        self._speaking_since = 0  # timestamp when speaking started
+        self._MAX_SPEAK_SECS = 90  # auto-reset speaking flag after this many seconds
+        self._ignore_mic_until = 0.0
+        # Keep only the latest pending speech to avoid stale, delayed playback.
+        # High-priority messages (assistant replies) are preferred over normal alerts.
+        self._pending_lock = threading.Lock()
+        self._pending_high = None  # tuple(text, lang, ts)
+        self._pending_normal = None  # tuple(text, lang, ts)
+        self._pending_stale_secs = 20
         
         # Continuous listening mode (no wake word required)
         self.continuous_mode = (wake_word is None)
+        self._last_transcript = ""
+        self._last_transcript_at = 0.0
 
         # --- Audio & Recognition defaults ---
         self.audio_interface = None
@@ -146,148 +150,208 @@ class VoiceEngine:
             print(f"Failed to load Vosk model {model_name}: {e}")
             return None
 
+    @property
+    def is_speaking(self):
+        """Check if speaking, with auto-reset after timeout (safety valve for stuck TTS)."""
+        if self._is_speaking:
+            if self._speaking_since and (time.time() - self._speaking_since > self._MAX_SPEAK_SECS):
+                print(f"[VOICE] ⚠ Speaking flag stuck for {self._MAX_SPEAK_SECS}s - auto-resetting")
+                self._is_speaking = False
+                self._speaking_since = 0
+                return False
+            return True
+        return False
+
     def _resolve_microphone_index(self, audio_interface: pyaudio.PyAudio):
         """
-        Simple microphone detection - just uses whatever input device is available.
-        No forcing, no priority - completely automatic.
+        Microphone detection.
+        Priority:
+          1. MICROPHONE_INDEX env var (explicit override)
+          2. Bluetooth mic by name  ('bluez', 'bluetooth', 'mini boost', or BT_MIC_NAME env)
+          3. PulseAudio/PipeWire device named 'pulse' or 'default' (routes through BT default source)
+          4. Any ALSA input device (wired USB mic)
+          5. Force index 0 as last resort
         """
         env_index = os.getenv("MICROPHONE_INDEX")
         if env_index is not None and env_index.strip():
             try:
                 candidate = int(env_index)
                 info = audio_interface.get_device_info_by_index(candidate)
-                print(f"[VOICE] Using microphone from .env: {info.get('name')}")
+                print(f"[VOICE] ✓ Using MICROPHONE_INDEX from .env: [{candidate}] {info.get('name')}")
                 return candidate
             except Exception as e:
-                print(f"[VOICE] Invalid MICROPHONE_INDEX in .env: {e}")
+                print(f"[VOICE] MICROPHONE_INDEX in .env is invalid: {e}")
 
-        # Simple auto-detection: just use the first input device that works
         try:
             device_count = audio_interface.get_device_count()
-            print(f"[VOICE] Auto-detecting microphone from {device_count} devices...")
-            
+            print(f"[VOICE] Scanning {device_count} audio devices for microphone...")
+
+            all_devices = []
             for i in range(device_count):
                 try:
                     info = audio_interface.get_device_info_by_index(i)
-                    max_input = info.get('maxInputChannels', 0)
-                    
-                    if max_input > 0:
-                        name = info.get('name', 'Unknown')
-                        print(f"[VOICE] 🎤 Using microphone: {name} (index {i})")
-                        return i
-                        
+                    if info.get('maxInputChannels', 0) > 0:
+                        all_devices.append((i, info.get('name', '').lower(), info))
                 except Exception:
                     continue
-                        
-        except Exception as e:
-            print(f"[VOICE] Error detecting microphone: {e}")
-            return None
 
-        print("[VOICE] ✗ No microphone found!")
+            if not all_devices:
+                print("[VOICE] No input devices found.")
+            else:
+                for idx, name, info in all_devices:
+                    print(f"[VOICE]   input [{idx}] {info.get('name')}")
+
+            bt_name = os.getenv('BT_MIC_NAME', '').lower()
+
+            # Pass 1: named Bluetooth device (if BT_MIC_NAME set in .env)
+            if bt_name:
+                for idx, name, info in all_devices:
+                    if bt_name in name:
+                        print(f"[VOICE] 🎤 BT_MIC_NAME match: [{idx}] {info.get('name')}")
+                        return idx
+
+            # Pass 2: any device with 'bluez' or 'bluetooth' in name (direct BT device)
+            for idx, name, info in all_devices:
+                if 'bluez' in name or 'bluetooth' in name:
+                    print(f"[VOICE] 🎤 Bluetooth mic: [{idx}] {info.get('name')}")
+                    return idx
+
+            # Pass 3: PulseAudio/PipeWire 'pulse' device — routes to BT default source
+            for idx, name, info in all_devices:
+                if name == 'pulse':
+                    print(f"[VOICE] 🎤 PulseAudio mic: [{idx}] {info.get('name')} (uses BT default source)")
+                    return idx
+
+            # Pass 4: PipeWire 'default' device
+            for idx, name, info in all_devices:
+                if name == 'default':
+                    print(f"[VOICE] 🎤 Default audio mic: [{idx}] {info.get('name')}")
+                    return idx
+
+            # Pass 5: first available input device (wired USB mic, etc.)
+            if all_devices:
+                idx, _, info = all_devices[0]
+                print(f"[VOICE] 🎤 Using first input device: [{idx}] {info.get('name')}")
+                return idx
+
+        except Exception as e:
+            print(f"[VOICE] Error scanning devices: {e}")
+
+        print("[VOICE] ✗ No microphone found! Connect BT earbuds or set MICROPHONE_INDEX in .env")
         return None
 
     def _init_tts(self):
-        """Initializes available TTS backends (Google TTS preferred for quality)."""
-
-        # Piper CLI support (requires piper-tts package and downloaded model files)
-        self.piper_model_path = os.getenv('PIPER_MODEL_PATH')
-        self.piper_config_path = os.getenv('PIPER_CONFIG_PATH')
-        self.piper_speaker_id = os.getenv('PIPER_SPEAKER_ID')
-        piper_exec = shutil.which('piper')
-        if (
-            piper_exec
-            and self.piper_model_path
-            and self.piper_config_path
-            and os.path.exists(self.piper_model_path)
-            and os.path.exists(self.piper_config_path)
-        ):
-            self.tts_backend = 'piper'
-            print('Piper TTS enabled (CLI mode).')
-            return piper_exec  # placeholder marker that Piper is available
-
-        # Prefer Google TTS (gTTS) for best quality - requires internet
-        # This provides natural, smooth voice for both English and Hinglish
+        """Initializes Google TTS (gTTS) — the only speech backend."""
         try:
-            # Test if gTTS is available and internet is accessible
             from gtts import gTTS
             self.tts_backend = 'gtts'
-            print('Google TTS (gTTS) enabled - High quality natural voice.')
-            return 'gtts'  # placeholder marker
+            print('[VOICE] Google TTS enabled.')
+            return 'gtts'
         except Exception as e:
-            print(f"gTTS not available: {e}")
-
-        # Check for espeak-ng (fallback for offline mode)
-        espeak_ng = shutil.which('espeak-ng')
-        if espeak_ng:
-            self.tts_backend = 'espeak-ng'
-            print('eSpeak-NG TTS enabled (CLI mode) - Offline fallback.')
-            return espeak_ng
-
-        # Fallback to local pyttsx3 (requires eSpeak/eSpeak-NG on Linux)
-        if pyttsx3 is not None:
-            try:
-                engine = pyttsx3.init(driverName='espeak')
-                rate = int(os.getenv('SPEECH_RATE', '180'))
-                engine.setProperty('rate', rate)
-                engine.setProperty('volume', 0.9)
-                self.tts_backend = 'pyttsx3'
-                print('pyttsx3 TTS enabled.')
-                return engine
-            except Exception as e:
-                print(f"Failed to initialize pyttsx3: {e}")
+            print(f"[VOICE] gTTS not available: {e}")
         
         self.tts_backend = None
-        print("No TTS backend available - speech disabled")
+        print("[VOICE] No TTS backend available - speech disabled")
         return None
 
-    def speak(self, text: str, lang: str = 'en'):
+    def speak(self, text: str, lang: str = 'en', priority: str = 'normal'):
         """
         Public interface to speak text with specified language.
         Thread-safe via _speech_lock to avoid overlapping audio.
         OPTIMIZED: Cached phrases > Fast local TTS > Google TTS
         """
-        with self._speech_lock:
+        priority = (priority or 'normal').strip().lower()
+        if priority not in ('normal', 'high'):
+            priority = 'normal'
+
+        item = (text, lang, priority, time.time())
+        while item:
+            acquired = self._speech_lock.acquire(blocking=False)
+            if not acquired:
+                self._store_pending(item)
+                return
+
+            text, lang, _, _ = item
+            self._is_speaking = True
+            self._speaking_since = time.time()
             try:
                 if not text:
-                    return
-                
-                text_lower = text.lower().strip()
-                
-                # 1. Check cache for common phrases (INSTANT playback)
-                cache_file = self._get_cached_audio(text_lower)
-                if cache_file and os.path.exists(cache_file):
-                    print(f"[VOICE] Using CACHED audio for: {text[:50]}")
-                    try:
-                        subprocess.run(['mpg123', '--quiet', cache_file], timeout=5, check=False)
-                        print(f"[VOICE] ✓ Cached audio played instantly")
-                        return
-                    except:
-                        pass  # Cache failed, continue to TTS
-                
-                # 2. For very short responses, use FAST local TTS (instant)
-                # For longer responses, use Google TTS (better quality)
-                use_fast_local = len(text.split()) <= 10  # 10 words or less = instant response
-                
-                if use_fast_local and self.pyttsx3_engine:
-                    print(f"[VOICE] Using FAST local TTS for short response: {text[:50]}")
-                    try:
-                        self.pyttsx3_engine.say(text)
-                        self.pyttsx3_engine.runAndWait()
-                        print(f"[VOICE] ✓ Fast local TTS completed instantly")
-                        return
-                    except Exception as e:
-                        print(f"[VOICE] Fast TTS failed: {e}, falling back to Google TTS")
-                
-                # 3. Use Google TTS for longer responses (better quality)
-                self._speak_gtts(text, lang)
-                
-                # Cache this response if short enough for future instant playback
-                if len(text.split()) <= 5:
-                    self._cache_audio(text_lower, lang)
+                    pass
+                else:
+                    # Truncate very long text to keep TTS fast (gTTS is slow for 500+ chars)
+                    if len(text) > 400:
+                        text = text[:400].rsplit(' ', 1)[0] + '...'
+                    
+                    text_lower = text.lower().strip()
+                    
+                    # 1. Check cache for common phrases (INSTANT playback)
+                    cache_file = self._get_cached_audio(text_lower)
+                    if cache_file and os.path.exists(cache_file):
+                        print(f"[VOICE] Using CACHED audio for: {text[:50]}")
+                        played = False
+                        for player in (['mpg123', '--quiet', cache_file],
+                                       ['ffplay', '-nodisp', '-autoexit', '-loglevel', 'quiet', cache_file],
+                                       ['mplayer', '-ao', 'alsa', '-really-quiet', cache_file]):
+                            if shutil.which(player[0]):
+                                try:
+                                    r = subprocess.run(player, timeout=10, check=False,
+                                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                    if r.returncode == 0:
+                                        played = True
+                                        print(f"[VOICE] ✓ Cached audio played instantly")
+                                        break
+                                except Exception:
+                                    pass
+                        if played:
+                            # If anything is pending, play that next (latest-first policy)
+                            item = self._pop_pending()
+                            continue
+                    
+                    # 2. Always use Google TTS for natural voice quality
+                    # pyttsx3/espeak sounds robotic — skip it entirely
+                    self._speak_gtts(text, lang)
+                    
+                    # Cache this response if short enough for future instant playback
+                    if len(text.split()) <= 5:
+                        self._cache_audio(text_lower, lang)
                     
             except Exception as e:
                 print(f"[VOICE] Speech error: {e}")
                 traceback.print_exc()
+            finally:
+                self._is_speaking = False
+                self._speaking_since = 0
+                # Ignore mic briefly after speech to avoid room echo triggering STT.
+                self._ignore_mic_until = time.time() + 0.8  # Reduced from 1.2s
+                self._speech_lock.release()
+
+            # Drain one pending item at a time (latest high-priority first).
+            item = self._pop_pending()
+
+    def _store_pending(self, item):
+        """Store only the latest pending speech; high priority overrides normal."""
+        text, lang, priority, ts = item
+        with self._pending_lock:
+            if priority == 'high':
+                self._pending_high = (text, lang, ts)
+            else:
+                # Keep only latest normal item; never replace a queued high item.
+                self._pending_normal = (text, lang, ts)
+
+    def _pop_pending(self):
+        """Get freshest pending speech, preferring high priority; drop stale items."""
+        now = time.time()
+        with self._pending_lock:
+            high = self._pending_high
+            normal = self._pending_normal
+            self._pending_high = None
+            self._pending_normal = None
+
+        if high and (now - high[2] <= self._pending_stale_secs):
+            return (high[0], high[1], 'high', high[2])
+        if normal and (now - normal[2] <= self._pending_stale_secs):
+            return (normal[0], normal[1], 'normal', normal[2])
+        return None
     
     def _detect_language(self, text: str) -> str:
         """
@@ -309,152 +373,79 @@ class VoiceEngine:
     
     def _is_hinglish(self, text: str) -> bool:
         """
-        Detect if text contains common Hinglish patterns.
-        Hinglish = Hindi words written in English (Roman) script mixed with English.
+        Detect if text contains Hinglish patterns.
+        Uses distinctive Hindi words only - avoids common English words like 'to', 'me', 'do'
+        that appear in both languages.
         """
-        # Common Hinglish words and patterns
-        hinglish_patterns = [
-            # Common Hindi words in Roman script
-            r'\b(kya|hai|hain|ho|hoon|karo|kro|nahi|nhi|accha|thik|theek|bahut|abhi|'
-            r'jarvis|bolo|batao|btao|dikha|dikhao|chalo|karo|kya|kaise|kaun|kab|kaha|'
-            r'mujhe|tumhe|aap|tum|main|hum|yeh|ye|woh|wo|iska|uska|inka|unka|'
-            r'bhai|yaar|dost|dekho|dekh|suno|sun|samjhe|samjha|theek|thoda|'
-            r'bohot|kuch|sab|sabhi|koi|kisi|aise|waise|vaise|matlab|kyunki|kyuki|'
-            r'lekin|par|aur|ya|bhi|bhe|toh|to|ki|ke|ka|se|me|mein|pe|tak|'
-            r'chalo|chal|ruko|ruk|rakh|rakho|lao|de|do|lo|le|aa|aao|ja|jao)\b',
-            
-            # Common transliterated Hindi verbs
-            r'\b(karna|karna|karna|karte|karti|karta|kiye|kiya|'
-            r'hona|hota|hoti|hote|hua|hui|hue|'
-            r'jana|jata|jati|jate|gaya|gayi|gaye|'
-            r'aana|aata|aati|aate|aaya|aayi|aaye|'
-            r'dena|deta|deti|dete|diya|diyi|diye|'
-            r'lena|leta|leti|lete|liya|liyi|liye)\b',
-        ]
-        
         import re
         text_lower = text.lower()
         
+        # Only match unambiguously Hindi words (3+ letters, not valid English words)
+        hinglish_patterns = [
+            # Distinctive Hindi words NOT present in English
+            r'\b(kya|kyun|kyuki|kyunki|nahi|nhi|accha|achha|theek|thik|bahut|bohot|abhi|'  
+            r'batao|btao|dikha|dikhao|bolo|kaise|kaun|kab|kaha|karo|kro|karna|'  
+            r'mujhe|tumhe|aap|yeh|woh|iska|uska|inka|unka|'  
+            r'yaar|dost|dekho|dekh|suno|samjhe|samjha|thoda|thodi|'  
+            r'sabhi|kisi|aise|waise|matlab|lekin|mein|hoon|hain|'  
+            r'chalo|chal|ruko|rakh|rakho|aao|jao|lao)\b',
+            # Distinctive Hindi verb forms (not possible English words)
+            r'\b(karta|karti|karte|kiye|kiya|'  
+            r'hota|hoti|hote|hua|hui|hue|'  
+            r'jata|jati|jate|gaya|gayi|gaye|'  
+            r'aata|aati|aate|aaya|aayi|aaye|'  
+            r'deta|deti|dete|diya|diye|'  
+            r'leta|leti|lete|liya|liye)\b',
+        ]
+        
+        match_count = 0
         for pattern in hinglish_patterns:
-            if re.search(pattern, text_lower):
+            matches = re.findall(pattern, text_lower)
+            match_count += len(matches)
+            if match_count >= 2:  # Require at least 2 matches to be confident
                 return True
         
         return False
 
-    def _speak_pyttsx3(self, text: str):
-        """Handles speaking with the local pyttsx3 engine."""
-        try:
-            self.tts_engine.say(text)
-            self.tts_engine.runAndWait()
-        except Exception as e:
-            print(f"pyttsx3 error: {e}")
+    def _detect_emotion(self, text: str) -> str:
+        """Detect emotion from text for voice modulation."""
+        t = text.lower()
+        if '?' in text or any(w in t for w in ('let me explain', 'here is', 'in simple words', 'short answer')):
+            return 'thoughtful'
+        # Excited / celebration
+        if any(w in t for w in ('!', 'woohoo', 'amazing', 'awesome', 'great', 'excellent',
+                                 'fantastic', 'celebrate', 'maza', 'zabardast', 'kamaal',
+                                 'bahut acha', 'bohot acha', 'congratulations', 'hurray')):
+            return 'excited'
+        # Alert / warning / danger
+        if any(w in t for w in ('warning', 'danger', 'alert', 'emergency', 'careful',
+                                 'khatre', 'savdhan', 'hatiye', 'rokiye', 'collision',
+                                 'detected', 'weapon', 'threat', 'risk')):
+            return 'alert'
+        # Calm / gentle / reassuring
+        if any(w in t for w in ('welcome', 'namaste', 'good morning', 'good night',
+                                 'thank', 'shukriya', 'dhanyawad', 'take care',
+                                 'at your service', 'aapki seva', 'no worries')):
+            return 'warm'
+        # Thinking / processing
+        if any(w in t for w in ('analyzing', 'processing', 'scanning', 'checking',
+                                 'calculating', 'let me', 'dekhta', 'sochta')):
+            return 'thoughtful'
+        # Confident / assertive (JARVIS default)
+        return 'confident'
 
-    def _speak_espeak(self, text: str):
-        """Speak using espeak-ng CLI via PulseAudio (supports Bluetooth devices)."""
-        try:
-            print(f"[VOICE] _speak_espeak called with: {text[:50]}...")
-            # Optimized for smooth, natural speech
-            rate = int(os.getenv('SPEECH_RATE', '160'))  # Slightly slower for clarity
-            pitch = int(os.getenv('SPEECH_PITCH', '50'))  # Normal pitch
-            
-            # Generate WAV file with better quality settings
-            with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as tmp_audio:
-                tmp_path = tmp_audio.name
-            
-            # Generate WAV file with improved voice quality
-            result = subprocess.run(
-                ['espeak-ng', 
-                 '-v', 'en-us',  # US English voice
-                 '-s', str(rate),  # Speed (words per minute)
-                 '-p', str(pitch),  # Pitch (0-99)
-                 '-a', '200',  # Amplitude (volume)
-                 '-w', tmp_path,  # Write to file
-                 text],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-                check=False,
-                text=True
-            )
-            
-            if result.returncode != 0:
-                print(f"[VOICE] espeak-ng WAV generation error (code {result.returncode}): {result.stderr}")
-                os.unlink(tmp_path)
-                return
-            
-            # Check if WAV file was created and has content
-            if not os.path.exists(tmp_path):
-                print(f"[VOICE] WAV file was not created: {tmp_path}")
-                return
-            
-            wav_size = os.path.getsize(tmp_path)
-            print(f"[VOICE] Generated WAV file: {wav_size} bytes")
-            
-            # Play WAV file with paplay (PulseAudio - works with Bluetooth)
-            # --volume sets output volume (65536 = 100%)
-            play_result = subprocess.run(
-                ['paplay', '--volume=65536', tmp_path],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                check=False,
-                text=True
-            )
-            
-            # Clean up
-            try:
-                os.unlink(tmp_path)
-            except:
-                pass
-                
-            if play_result.returncode == 0:
-                print(f"[VOICE] Speech played successfully via Bluetooth/PulseAudio")
-            else:
-                print(f"[VOICE] paplay failed with code {play_result.returncode}")
-                print(f"[VOICE] stderr: {play_result.stderr}")
-                
-        except Exception as e:
-            print(f"[VOICE] espeak-ng exception: {e}")
-
-    def _speak_piper(self, text: str):
-        """Synthesize speech using Piper CLI for high-quality offline audio."""
-        if not self.piper_model_path or not self.piper_config_path:
-            print(f"Piper configuration missing, cannot speak: {text}")
-            return
-
-        try:
-            with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as tmp_audio:
-                tmp_path = tmp_audio.name
-
-            cmd = [
-                'piper',
-                '--model', self.piper_model_path,
-                '--config', self.piper_config_path,
-                '--output_file', tmp_path,
-            ]
-            if self.piper_speaker_id:
-                cmd.extend(['--speaker', self.piper_speaker_id])
-
-            proc = subprocess.run(
-                cmd,
-                input=text.encode('utf-8'),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                check=False,
-            )
-
-            if proc.returncode != 0:
-                print(f"Piper synthesis failed: {proc.stderr.decode('utf-8', errors='ignore')}")
-                os.unlink(tmp_path)
-                return
-
-            playsound(tmp_path)
-        except Exception as e:
-            print(f"Piper TTS error: {e}")
-        finally:
-            try:
-                if 'tmp_path' in locals() and os.path.exists(tmp_path):
-                    os.unlink(tmp_path)
-            except Exception:
-                pass
+    def _get_sox_effects(self, emotion: str) -> list:
+        """Return sox effects chain for the given emotion."""
+        # Keep pace natural for conversational Q&A while preserving character.
+        base_tempo = 'tempo'
+        effects = {
+            'confident': [base_tempo, '1.06', 'bass', '+1', 'treble', '-1'],
+            'excited':   [base_tempo, '1.12', 'bass', '+1', 'treble', '+2', 'pitch', '45'],
+            'alert':     [base_tempo, '1.07', 'bass', '+3', 'treble', '+1', 'gain', '+1'],
+            'warm':      [base_tempo, '1.02', 'bass', '+1', 'treble', '-2'],
+            'thoughtful':[base_tempo, '1.01', 'bass', '+1', 'treble', '-1'],
+        }
+        return effects.get(emotion, effects['confident'])
 
     def _speak_gtts(self, text: str, lang: str):
         """
@@ -465,38 +456,71 @@ class VoiceEngine:
         try:
             print(f"[VOICE] TTS start - {len(text)} chars")
             
-            # Auto-detect if Hinglish and use English for better mixed language support
-            if self._is_hinglish(text) and lang == 'en':
-                print(f"[VOICE] Hinglish mode")
+            # Auto-detect language for best TTS output
+            has_devanagari = any('\u0900' <= c <= '\u097F' for c in text)
+            is_hinglish = self._is_hinglish(text)
             
-            # Create TTS with aggressive optimization
+            if has_devanagari:
+                tts_lang = 'hi'
+                tts_tld = 'co.in'
+            elif is_hinglish:
+                tts_lang = 'en'
+                tts_tld = 'co.in'
+                print(f"[VOICE] Hinglish mode")
+            else:
+                tts_lang = lang
+                tts_tld = 'co.in'
+            
+            # Create TTS — timeout=3 for faster failure on bad network
             tts = gTTS(
                 text=text, 
-                lang=lang, 
+                lang=tts_lang, 
                 slow=False,
-                tld='co.in' if lang == 'hi' else 'com',
-                timeout=2  # Reduced from 3 to 2 seconds
+                tld=tts_tld,
+                timeout=3
             )
             
             temp_file = os.path.join(self.temp_audio_dir, f"gtts_{uuid.uuid4()}.mp3")
-            tts.save(temp_file)
+            
+            # Wrap .save() in a thread with total timeout to avoid indefinite hangs
+            save_error = [None]
+            def _do_save():
+                try:
+                    tts.save(temp_file)
+                except Exception as e:
+                    save_error[0] = e
+            
+            save_thread = threading.Thread(target=_do_save, daemon=True)
+            save_thread.start()
+            save_thread.join(timeout=15)  # 15s total timeout for gTTS download
+            
+            if save_thread.is_alive():
+                print(f"[VOICE] ✗ gTTS save timed out after 15s for {len(text)} chars")
+                return
+            if save_error[0]:
+                raise save_error[0]
             
             print(f"[VOICE] TTS generated - {os.path.getsize(temp_file)} bytes")
             
-            # Speed up audio with sox - FASTER processing
+            # Detect emotion for voice modulation
+            emotion = self._detect_emotion(text)
+            
+            # Apply sox effects: tempo + emotion-based voice personality
             speedup_file = temp_file
             try:
                 speedup_file = os.path.join(self.temp_audio_dir, f"fast_{uuid.uuid4()}.mp3")
-                # Use tempo 1.35 for 35% speedup (faster than before)
+                # Build sox effects chain based on emotion
+                sox_effects = self._get_sox_effects(emotion)
+                sox_cmd = ['sox', temp_file, speedup_file] + sox_effects
                 sox_result = subprocess.run(
-                    ['sox', temp_file, speedup_file, 'tempo', '1.35'],
+                    sox_cmd,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                     check=False,
-                    timeout=1.5  # Reduced from 2s to 1.5s
+                    timeout=2.5
                 )
                 if sox_result.returncode == 0:
-                    print(f"[VOICE] ✓ 35% faster")
+                    print(f"[VOICE] ✓ Voice style: {emotion}")
                     os.remove(temp_file)
                 else:
                     speedup_file = temp_file
@@ -512,30 +536,80 @@ class VoiceEngine:
             except (FileNotFoundError, Exception):
                 speedup_file = temp_file
             
-            # Play with aggressive buffering for instant start
+            # Play audio - try multiple players in order until one works
             play_process = None
-            try:
-                play_process = subprocess.Popen(
-                    ['mpg123', '--quiet', '-b', '256', speedup_file],
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    text=True
-                )
-                
-                # Wait for completion with timeout
-                play_process.wait(timeout=15)
-                
-                if play_process.returncode == 0:
-                    print(f"[VOICE] ✓ Played")
-                else:
-                    print(f"[VOICE] ✗ Play failed (code {play_process.returncode})")
-                    
-            except subprocess.TimeoutExpired:
-                print(f"[VOICE] ✗ mpg123 timeout - killing process")
-                if play_process:
-                    play_process.kill()
-                    play_process.wait()  # Ensure process is dead
-                raise  # Re-raise to trigger fallback
+            played = False
+            alsa_card = os.getenv('ALSA_CARD', '0')
+
+            # Build list of available players
+            # For each player, prefer ALSA output (works as root without PulseAudio)
+            players_to_try = []
+            if shutil.which('mpg123'):
+                # Default device (set by /etc/asound.conf), then explicit card as fallback
+                players_to_try.append(['mpg123', '--quiet', '-b', '256', speedup_file])
+                players_to_try.append(['mpg123', '--quiet', '-b', '256', '-a', f'plughw:{alsa_card},0', speedup_file])
+            if shutil.which('ffplay'):
+                players_to_try.append(['ffplay', '-nodisp', '-autoexit', '-loglevel', 'quiet', speedup_file])
+                players_to_try.append(['ffplay', '-nodisp', '-autoexit', '-loglevel', 'quiet',
+                                        '-ao', 'alsa', speedup_file])
+            if shutil.which('mplayer'):
+                players_to_try.append(['mplayer', '-ao', 'alsa', '-really-quiet', speedup_file])
+            # Convert to wav and use aplay / paplay as last resort
+            wav_fallback = speedup_file.replace('.mp3', '_fb.wav')
+            if shutil.which('ffmpeg'):
+                players_to_try.append(['_ffmpeg_aplay', speedup_file, wav_fallback])
+
+            for player_cmd in players_to_try:
+                try:
+                    if player_cmd[0] == '_ffmpeg_aplay':
+                        # Convert mp3 → wav then play
+                        conv = subprocess.run(
+                            ['ffmpeg', '-y', '-loglevel', 'quiet', '-i', player_cmd[1], player_cmd[2]],
+                            timeout=5, check=False
+                        )
+                        if conv.returncode == 0:
+                            for wav_player in (['aplay', player_cmd[2]],
+                                               ['aplay', '-D', f'plughw:{alsa_card},0', player_cmd[2]],
+                                               ['paplay', player_cmd[2]]):
+                                if shutil.which(wav_player[0]):
+                                    r = subprocess.run(wav_player, timeout=15, check=False,
+                                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                    if r.returncode == 0:
+                                        played = True
+                                        print(f"[VOICE] ✓ Played via {wav_player[0]}")
+                                        break
+                        try:
+                            os.remove(player_cmd[2])
+                        except Exception:
+                            pass
+                        if played:
+                            break
+                        continue
+
+                    play_process = subprocess.Popen(
+                        player_cmd,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+                    play_process.wait(timeout=15)
+                    if play_process.returncode == 0:
+                        played = True
+                        print(f"[VOICE] ✓ Played via {player_cmd[0]}")
+                        break
+                    else:
+                        print(f"[VOICE] {player_cmd[0]} failed (code {play_process.returncode}), trying next...")
+                except subprocess.TimeoutExpired:
+                    if play_process:
+                        play_process.kill()
+                        play_process.wait()
+                    print(f"[VOICE] {player_cmd[0]} timeout, trying next...")
+                except FileNotFoundError:
+                    pass
+                except Exception as pe:
+                    print(f"[VOICE] {player_cmd[0]} error: {pe}")
+
+            if not played:
+                print(f"[VOICE] ✗ Playback failed, skipping speech")
             
             # Fast cleanup
             try:
@@ -548,7 +622,7 @@ class VoiceEngine:
                 
         except subprocess.TimeoutExpired:
             # Timeout occurred - ensure process is killed before fallback
-            print(f"[VOICE] ✗ Google TTS timeout - switching to offline TTS")
+            print(f"[VOICE] ✗ Google TTS timeout")
             # Cleanup files before fallback
             try:
                 if 'speedup_file' in locals() and os.path.exists(speedup_file):
@@ -557,11 +631,7 @@ class VoiceEngine:
                     os.remove(temp_file)
             except:
                 pass
-            # Now fallback to espeak
-            if hasattr(self, '_speak_espeak'):
-                self._speak_espeak(text)
-            else:
-                print(f"[VOICE] No fallback available. Text: {text}")
+            print(f"[VOICE] No fallback available. Text: {text}")
                 
         except Exception as e:
             print(f"[VOICE] ✗ Google TTS error: {e}")
@@ -576,7 +646,7 @@ class VoiceEngine:
                 pass
             # Fallback to espeak if gTTS fails (network issue, etc.)
             if hasattr(self, '_speak_espeak'):
-                self._speak_espeak(text)
+                self._speak_espeak(text, lang)
             else:
                 print(f"[VOICE] No fallback available. Text: {text}")
     
@@ -613,6 +683,29 @@ class VoiceEngine:
             tts.save(cache_file)
         except:
             pass  # Silent fail for background caching
+
+    def _should_ignore_transcript(self, transcript: str) -> bool:
+        """Filter noisy, repeated, or low-value speech recognition results."""
+        text = (transcript or "").strip().lower()
+        if not text:
+            return True
+
+        filler_only = {
+            'hmm', 'han', 'haan', 'hello', 'hi', 'ok', 'okay', 'acha', 'accha'
+        }
+        if text in filler_only:
+            return True
+
+        if len(text) <= 2:
+            return True
+
+        now = time.time()
+        if text == self._last_transcript and (now - self._last_transcript_at) < 4.0:
+            return True
+
+        self._last_transcript = text
+        self._last_transcript_at = now
+        return False
 
     def set_ui_update_callback(self, callback):
         """Sets the callback function to update the UI/widget."""
@@ -690,22 +783,24 @@ class VoiceEngine:
         else:
             print(f"🎤 Listening for wake word: '{self.wake_word}'...")
         
-        # --- Ambient Noise Calibration ---
+        # --- Ambient Noise Calibration (uses gain so threshold matches live audio) ---
         print("[VOICE] Calibrating for ambient noise...")
         noise_levels = []
         calibration_end_time = time.time() + 1.5  # Calibrate for 1.5 seconds
         while time.time() < calibration_end_time:
             try:
                 data = self.stream.read(self.CHUNK, exception_on_overflow=False)
-                audio_data = np.frombuffer(data, dtype=np.int16)
-                noise_levels.append(np.abs(audio_data).mean())
+                audio_raw = np.frombuffer(data, dtype=np.int16)
+                # Apply same gain as main loop so threshold is consistent
+                audio_boosted = np.clip(audio_raw * self.INPUT_GAIN, -32768, 32767).astype(np.int16)
+                noise_levels.append(np.abs(audio_boosted).mean())
             except (IOError, OSError):
                 pass # Ignore overflows during calibration
         
         if noise_levels:
             avg_noise = np.mean(noise_levels)
-            # Set threshold to be a factor of the average noise, but with a floor and ceiling
-            self.dynamic_noise_threshold = max(80, min(300, avg_noise * 2.5))
+            # Set threshold to 2.5x average noise (with floor=150 for BT mic, ceiling=500)
+            self.dynamic_noise_threshold = max(150, min(500, avg_noise * 2.5))
             print(f"[VOICE] ✓ Calibration complete. Dynamic Noise Threshold set to: {int(self.dynamic_noise_threshold)}")
         else:
             print("[VOICE] ✗ Calibration failed. Using default threshold.")
@@ -713,6 +808,10 @@ class VoiceEngine:
         while not self._stop_listening.is_set():
             try:
                 data = self.stream.read(self.CHUNK, exception_on_overflow=False)
+
+                # Skip processing while JARVIS is speaking (prevents mic echo loop)
+                if self.is_speaking or time.time() < self._ignore_mic_until:
+                    continue
                 
                 # Apply noise cancellation and gain boost
                 # Convert bytes to numpy array for processing
@@ -748,7 +847,17 @@ class VoiceEngine:
                         continue  # Skip empty results
                     
                     # Clean and format the recognized text
+                    # Remove any control characters or invalid UTF-8
+                    text = text.replace('\r', '').replace('\x00', '')
+                    text = ''.join(char for char in text if ord(char) >= 32 or char == '\n')
                     recognized_text = text.lower().strip()
+                    
+                    if not recognized_text:
+                        continue  # Skip if nothing left after cleaning
+
+                    if self._should_ignore_transcript(recognized_text):
+                        continue
+                    
                     print(f"🎤 Recognized: {recognized_text}")
                     
                     if self.continuous_mode:

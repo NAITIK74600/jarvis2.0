@@ -2,6 +2,7 @@
 langchain==0.3.27
 langchain-openai==0.2.12
 langchain-google-genai==2.0.10
+langchain-nvidia-ai-endpoints
 
 # Google Gemini
 google-generativeai==0.8.5
@@ -12,7 +13,6 @@ openai
 python-dotenv
 
 # Voice I/O
-pyttsx3
 vosk
 SpeechRecognition
 gTTS

@@ -19,14 +19,14 @@ def main():
         return
     
     print(f"Neck Servo: GPIO 18 (BCM)")
-    print(f"Valid Range: 0° to 180°")
+    print(f"Valid Range: 30° to 140°")
     print(f"Current Position: {neck.current_angle if neck.current_angle else 'Unknown'}°")
     print()
     print("Commands:")
-    print("  - Enter angle (0-180) to move neck")
-    print("  - Type 'center' or 'c' for 90°")
-    print("  - Type 'left' or 'l' for 0°")
-    print("  - Type 'right' or 'r' for 180°")
+    print("  - Enter angle (30-140) to move neck")
+    print("  - Type 'center' or 'c' for 100° (front)")
+    print("  - Type 'left' or 'l' for 140°")
+    print("  - Type 'right' or 'r' for 30°")
     print("  - Type 'quit' or 'q' to exit")
     print("="*60)
     print()
@@ -42,25 +42,25 @@ def main():
             
             # Check for preset commands
             if user_input in ['center', 'c']:
-                angle = 90
-                print(f"Moving to CENTER (90°)...")
+                angle = 100
+                print(f"Moving to CENTER (100°)...")
             elif user_input in ['left', 'l']:
-                angle = 0
-                print(f"Moving to FULL LEFT (0°)...")
+                angle = 140
+                print(f"Moving to FULL LEFT (140°)...")
             elif user_input in ['right', 'r']:
-                angle = 180
-                print(f"Moving to FULL RIGHT (180°)...")
+                angle = 30
+                print(f"Moving to FULL RIGHT (30°)...")
             else:
                 # Try to parse as number
                 try:
                     angle = int(user_input)
                 except ValueError:
-                    print("❌ Invalid input. Please enter a number between 0-180 or a valid command.")
+                    print("❌ Invalid input. Please enter a number between 30-140 or a valid command.")
                     continue
             
             # Validate angle range
-            if angle < 0 or angle > 180:
-                print(f"❌ Angle {angle}° is out of range. Must be between 0° and 180°.")
+            if angle < 30 or angle > 140:
+                print(f"❌ Angle {angle}° is out of range. Must be between 30° and 140°.")
                 continue
             
             # Move servo
@@ -79,7 +79,7 @@ def main():
     
     # Return to center before exit
     print("\nReturning to center position...")
-    neck.set_angle(90)
+    neck.set_angle(100)
     time.sleep(0.5)
     print("✓ Done!")
     print("="*60)

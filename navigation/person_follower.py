@@ -78,7 +78,7 @@ class PersonFollower:
             neck_lock = self.servo.get_lock('neck')
         
         # Scan angles: center, right, left, far right, far left
-        scan_angles = [90, 70, 110, 50, 130, 30, 150]
+        scan_angles = [100, 80, 120, 55, 135, 35, 140]
         
         for angle in scan_angles:
             if self._stop_event.is_set():
@@ -109,26 +109,26 @@ class PersonFollower:
         Turn robot body to face target angle.
         
         Args:
-            target_angle: Neck servo angle (30-150, center=90)
+            target_angle: Neck servo angle (30-140, center=100)
         """
         if not self.motors:
             print(f"[Follow SIM] Turning to face {target_angle}°")
             return
         
         # Calculate turn direction and duration
-        # Angles: 30=far left, 90=center, 150=far right
-        if target_angle < 70:  # Far left
-            print("[Follow] Turning left")
-            self.motors.left(speed=self.turn_speed, duration=0.5)
-        elif target_angle > 110:  # Far right
+        # Angles: 30=far right, 100=center, 140=far left
+        if target_angle < 80:  # Far right
             print("[Follow] Turning right")
             self.motors.right(speed=self.turn_speed, duration=0.5)
-        elif target_angle < 85:  # Slightly left
-            print("[Follow] Adjusting left")
-            self.motors.left(speed=self.turn_speed, duration=0.2)
-        elif target_angle > 95:  # Slightly right
+        elif target_angle > 120:  # Far left
+            print("[Follow] Turning left")
+            self.motors.left(speed=self.turn_speed, duration=0.5)
+        elif target_angle < 95:  # Slightly right
             print("[Follow] Adjusting right")
             self.motors.right(speed=self.turn_speed, duration=0.2)
+        elif target_angle > 105:  # Slightly left
+            print("[Follow] Adjusting left")
+            self.motors.left(speed=self.turn_speed, duration=0.2)
         
         time.sleep(0.1)
     
@@ -170,7 +170,7 @@ class PersonFollower:
             if neck_servo and neck_lock:
                 if neck_lock.acquire(blocking=True, timeout=2):
                     try:
-                        neck_servo.set_angle(90)
+                        neck_servo.set_angle(100)
                     finally:
                         neck_lock.release()
     

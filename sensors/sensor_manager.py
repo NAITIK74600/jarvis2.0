@@ -7,15 +7,29 @@ import time
 import threading
 import os
 from sensors.dht import DHT
+from sensors.mq2 import MQ2
 from sensors.mq3 import MQ3
 from sensors.pir import PIR
 from sensors.ultrasonic import Ultrasonic
+from sensors.ir_obstacle import IRObstacleSensor
 
 class SensorManager:
     def __init__(self, motion_callback=None):
         print("Initializing Sensor Manager...")
         self.motion_callback = motion_callback
         self.sensor_status = {}
+        self.sensor_types = {
+            "pir": {"type": "PIR", "signal": "digital", "purpose": "human_motion"},
+            "ultrasonic": {"type": "HC-SR04", "signal": "distance", "purpose": "range_obstacle"},
+            "mq2": {"type": "MQ-2", "signal": "digital", "purpose": "smoke_gas"},
+            "mq3": {"type": "MQ-3", "signal": "digital", "purpose": "alcohol_gas"},
+            "dht": {"type": "DHT", "signal": "temp_humidity", "purpose": "environment"},
+            "ir_front_left": {"type": "E18-D80NK", "signal": "digital", "purpose": "obstacle_front_left"},
+            "ir_front_right": {"type": "E18-D80NK", "signal": "digital", "purpose": "obstacle_front_right"},
+            "ir_cliff": {"type": "IR obstacle", "signal": "digital", "purpose": "cliff_edge_detection"},
+        }
+        self._mq3_raw_state = None
+        self._mq3_raw_state_only = None  # Simplified: direct read, no streak logic
         
         # PIR motion sensor (defaults to BCM 17)
         pir_pin = int(os.getenv('PIR_PIN', '17'))
@@ -25,7 +39,7 @@ class SensorManager:
             self.sensor_status['pir'] = True
             print("✓ PIR sensor initialized")
         except Exception as e:
-            print(f"✗ PIR sensor failed: {e}")
+            print(f"✗ PIR sensor failed: {e} (Pin: {pir_pin})")
             self.pir_sensor = None
             self.sensor_status['pir'] = False
 
@@ -38,29 +52,47 @@ class SensorManager:
             self.sensor_status['ultrasonic'] = True
             print("✓ Ultrasonic sensor initialized")
         except Exception as e:
-            print(f"✗ Ultrasonic sensor failed: {e}")
+            print(f"✗ Ultrasonic sensor failed: {e} (TRIG={trig_pin}, ECHO={echo_pin})")
             self.ultrasonic_sensor = None
             self.sensor_status['ultrasonic'] = False
-        
-        # MQ-3 sensor (can run in digital D0 mode)
-        # Enable with MQ3_ENABLED=true and optionally set MQ3_DIGITAL_PIN (BCM)
-        if os.getenv('MQ3_ENABLED', 'false').lower() in ('true', '1', 'yes'):
+
+        # MQ-2 smoke/gas sensor (digital D0)
+        mq2_enabled = os.getenv('MQ2_ENABLED', 'false').lower() in ('true', '1', 'yes')
+        mq2_pin = int(os.getenv('MQ2_DIGITAL_PIN', '7'))
+        if mq2_enabled:
             try:
-                digital_pin = int(os.getenv('MQ3_DIGITAL_PIN', '26'))
-                # MQ3 class was updated to accept digital_pin for D0 reading
+                print(f"Configuring MQ-2 sensor (digital D0 on GPIO {mq2_pin})")
+                self.mq2_sensor = MQ2(digital_pin=mq2_pin)
+                self.sensor_status['mq2'] = True
+                print(f"✓ MQ-2 sensor initialized (digital D0 on GPIO {mq2_pin})")
+            except Exception as e:
+                print(f"✗ MQ-2 sensor failed: {e} (Pin: {mq2_pin})")
+                self.mq2_sensor = None
+                self.sensor_status['mq2'] = False
+        else:
+            print(f"⊗ MQ-2 sensor disabled (set MQ2_ENABLED=true, Pin: {mq2_pin})")
+            self.mq2_sensor = None
+            self.sensor_status['mq2'] = False
+
+        # MQ-3 alcohol sensor (digital D0)
+        mq3_enabled = os.getenv('MQ3_ENABLED', 'false').lower() in ('true', '1', 'yes')
+        digital_pin = int(os.getenv('MQ3_DIGITAL_PIN', '26'))
+        if mq3_enabled:
+            try:
+                print(f"Configuring MQ-3 sensor (digital D0 on GPIO {digital_pin})")
                 self.mq3_sensor = MQ3(digital_pin=digital_pin)
                 self.sensor_status['mq3'] = True
                 print(f"✓ MQ-3 sensor initialized (digital D0 on GPIO {digital_pin})")
             except Exception as e:
-                print(f"✗ MQ-3 sensor failed: {e}")
+                print(f"✗ MQ-3 sensor failed: {e} (Pin: {digital_pin})")
                 self.mq3_sensor = None
                 self.sensor_status['mq3'] = False
         else:
-            print("⊗ MQ-3 sensor disabled (set MQ3_ENABLED=true to enable digital D0 mode)")
+            print(f"⊗ MQ-3 sensor disabled (set MQ3_ENABLED=true to enable digital D0 mode, Pin: {digital_pin})")
             self.mq3_sensor = None
             self.sensor_status['mq3'] = False
-        
-        # DHT11 sensor
+
+        # DHT sensor (single clean block)
         dht_pin = int(os.getenv('DHT_PIN', '4'))
         raw_type = os.getenv('DHT_TYPE', '11')
         digits_only = ''.join(ch for ch in raw_type if ch.isdigit())
@@ -68,16 +100,10 @@ class SensorManager:
         try:
             print(f"Configuring DHT sensor on BCM {dht_pin} (type DHT{dht_type})")
             self.dht_sensor = DHT(pin=dht_pin, sensor_type=f'DHT{dht_type}')
-            # Test read to verify it's actually working
-            test_temp = self.dht_sensor.read_temperature()
-            if test_temp is not None:
-                self.sensor_status['dht'] = True
-                print(f"✓ DHT sensor initialized and working (type DHT{dht_type})")
-            else:
-                self.sensor_status['dht'] = False
-                print("⚠ DHT sensor initialized but not reading (check wiring)")
+            self.sensor_status['dht'] = True
+            print(f"✓ DHT sensor initialized (type DHT{dht_type}, Pin: {dht_pin}) - reads deferred to runtime")
         except Exception as e:
-            print(f"✗ DHT sensor failed: {e}")
+            print(f"✗ DHT sensor failed: {e} (Pin: {dht_pin}, Type: DHT{dht_type})")
             self.dht_sensor = None
             self.sensor_status['dht'] = False
 
@@ -85,6 +111,43 @@ class SensorManager:
         self.is_monitoring = False
         self.monitoring_thread = None
         self._closed = False
+
+        # Front IR obstacle sensors (E18-D80NK)
+        self.ir_front_left = None
+        self.ir_front_right = None
+        ir_fl_pin = int(os.getenv('IR_FRONT_LEFT_PIN', '16'))
+        ir_fr_pin = int(os.getenv('IR_FRONT_RIGHT_PIN', '12'))
+        try:
+            self.ir_front_left = IRObstacleSensor(ir_fl_pin, 'front_left')
+            self.sensor_status['ir_front_left'] = True
+            print(f"✓ IR front-left sensor initialized (GPIO {ir_fl_pin})")
+        except Exception as e:
+            print(f"⊗ IR front-left sensor failed init: {e}")
+            self.sensor_status['ir_front_left'] = False
+        try:
+            self.ir_front_right = IRObstacleSensor(ir_fr_pin, 'front_right')
+            self.sensor_status['ir_front_right'] = True
+            print(f"✓ IR front-right sensor initialized (GPIO {ir_fr_pin})")
+        except Exception as e:
+            print(f"⊗ IR front-right sensor failed init: {e}")
+            self.sensor_status['ir_front_right'] = False
+
+        # Cliff/edge detection IR sensor (existing IR moved to underside, facing down)
+        # BLOCKED = ground present (safe), CLEAR = no ground (cliff → stop!)
+        self.ir_cliff = None
+        self.cliff_enabled = os.getenv('CLIFF_DETECTION_ENABLED', 'true').lower() in ('true', '1', 'yes')
+        ir_cliff_pin = int(os.getenv('IR_CLIFF_PIN', '24'))
+        try:
+            self.ir_cliff = IRObstacleSensor(ir_cliff_pin, 'cliff')
+            self.sensor_status['ir_cliff'] = True
+            print(f"✓ IR cliff sensor initialized (GPIO {ir_cliff_pin})")
+        except Exception as e:
+            print(f"⊗ IR cliff sensor failed init: {e}")
+            self.sensor_status['ir_cliff'] = False
+
+        # Legacy aliases for backward compatibility
+        self.ir_left = self.ir_front_left
+        self.ir_right = self.ir_front_right
         
         # Print summary
         working = sum(self.sensor_status.values())
@@ -129,71 +192,124 @@ class SensorManager:
     def _close_passive_sensors(self):
         if self._closed:
             return
+        if self.mq2_sensor and hasattr(self.mq2_sensor, "close"):
+            self.mq2_sensor.close()
         if self.mq3_sensor and hasattr(self.mq3_sensor, "close"):
             self.mq3_sensor.close()
         if self.dht_sensor and hasattr(self.dht_sensor, "close"):
             self.dht_sensor.close()
         self._closed = True
 
-    def get_distance(self):
-        """
-        Returns the distance from the ultrasonic sensor in cm.
-        """
+    def get_distance(self, retries=2):
+        """Return median distance in cm from ultrasonic, or None on failure."""
         if not self.ultrasonic_sensor:
             return None
         try:
-            return self.ultrasonic_sensor.measure_distance()
+            d = self.ultrasonic_sensor.measure_distance(samples=3, retries=retries)
+            if d and d >= 0:
+                return d
         except Exception as e:
-            print(f"Error reading ultrasonic: {e}")
+            print(f"[ULTRASONIC] get_distance error: {e}")
+        return None
+
+    def get_smoke_level(self):
+        """Return True/False whether smoke/gas is confirmed detected by MQ-2."""
+        if not self.mq2_sensor:
+            return None
+        try:
+            return bool(self.mq2_sensor.read_smoke_detected())
+        except Exception as e:
+            print(f"Error reading MQ-2: {e}")
             return None
 
     def get_alcohol_level(self):
-        """
-        Returns True/False whether alcohol is detected from the MQ-3 digital D0 output.
+        """Return True/False whether alcohol is confirmed detected by MQ-3.
+
+        The MQ3 class already applies multi-sample confirmation internally,
+        so no additional streak counting is needed here.
         """
         if not self.mq3_sensor:
             return None
         try:
-            # New MQ3 API: read_alcohol_detected() -> bool
-            return self.mq3_sensor.read_alcohol_detected()
+            return bool(self.mq3_sensor.read_alcohol_detected())
         except Exception as e:
             print(f"Error reading MQ-3: {e}")
             return None
     
-    def get_temperature(self):
+    def get_temperature(self, retries=2):
         """
         Returns the temperature from the DHT sensor in Celsius.
+        Reduced retries (2) for faster polling; callers can pass more if needed.
         """
         if not self.dht_sensor:
             return None
-        try:
-            return self.dht_sensor.read_temperature()
-        except Exception as e:
-            print(f"Error reading DHT temperature: {e}")
-            return None
+        
+        for attempt in range(retries):
+            try:
+                temp = self.dht_sensor.read_temperature()
+                if temp is not None and -40 < temp < 80:  # Valid DHT11 range
+                    return temp
+            except Exception as e:
+                if attempt == retries - 1:
+                    print(f"[DHT] Temperature failed after {retries} attempts: {e}")
+            time.sleep(0.1 if attempt < 2 else 0.5)  # Longer delay after 2 attempts
+        return None
 
-    def get_humidity(self):
+    def get_humidity(self, retries=2):
         """
         Returns the humidity from the DHT sensor as a percentage.
+        Reduced retries (2) for faster polling; callers can pass more if needed.
         """
         if not self.dht_sensor:
             return None
-        try:
-            return self.dht_sensor.read_humidity()
-        except Exception as e:
-            print(f"Error reading DHT humidity: {e}")
-            return None
+        
+        for attempt in range(retries):
+            try:
+                humidity = self.dht_sensor.read_humidity()
+                if humidity is not None and 0 <= humidity <= 100:  # Valid range
+                    return humidity
+            except Exception as e:
+                if attempt == retries - 1:
+                    print(f"[DHT] Humidity failed after {retries} attempts: {e}")
+            time.sleep(0.1 if attempt < 2 else 0.5)  # Longer delay after 2 attempts
+        return None
 
-    def get_all_readings(self):
+    def is_cliff_safe(self) -> bool:
+        """Check if it's safe to move (no cliff/edge detected).
+
+        The cliff IR sensor points DOWN at the ground.
+        - BLOCKED (LOW) = ground present = safe → return True
+        - CLEAR (HIGH) = no ground = cliff/edge = DANGER → return False
+
+        Returns True if cliff detection is disabled or sensor unavailable.
+        """
+        if not self.cliff_enabled or not self.ir_cliff:
+            return True
+        return self.ir_cliff.is_blocked()
+
+    def get_all_readings(self, quick_mode=False):
         """
         Returns a dictionary of all current sensor readings.
+        Optimized for expo: Uses retry logic for reliable readings.
+        Set quick_mode=True for faster but less reliable readings.
         """
+        retries = 1 if quick_mode else 3
+        
         readings = {
-            "distance_cm": self.get_distance(),
+            "distance_cm": self.get_distance(retries=retries),
+            "smoke_detected": self.get_smoke_level(),
             "alcohol_detected": self.get_alcohol_level(),
-            "temperature_c": self.get_temperature(),
-            "humidity_percent": self.get_humidity(),
-            "last_motion_timestamp": self.pir_sensor.last_motion_time,
+            "temperature_c": self.get_temperature(retries=retries),
+            "humidity_percent": self.get_humidity(retries=retries),
+            "last_motion_timestamp": self.pir_sensor.last_motion_time if self.pir_sensor else None,
+            "ir_front_left_blocked": self.ir_front_left.is_blocked() if self.ir_front_left else None,
+            "ir_front_right_blocked": self.ir_front_right.is_blocked() if self.ir_front_right else None,
+            "ir_cliff_blocked": self.ir_cliff.is_blocked() if self.ir_cliff else None,
+            "cliff_safe": self.is_cliff_safe(),
+            # Legacy keys for backward compat
+            "ir_left_blocked": self.ir_front_left.is_blocked() if self.ir_front_left else None,
+            "ir_right_blocked": self.ir_front_right.is_blocked() if self.ir_front_right else None,
+            "sensor_types": dict(self.sensor_types),
         }
         return readings
 

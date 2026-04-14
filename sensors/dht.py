@@ -57,9 +57,13 @@ class DHT:
         self._cached_humidity = None
         self._cache_duration = 2.0  # seconds
     
-    def _read_sensor(self):
+    def _read_sensor(self, max_retries=3):
         """
-        Internal method to read from sensor with caching
+        Internal method to read from sensor with caching and retry logic
+        
+        Args:
+            max_retries (int): Maximum number of retry attempts (default: 3)
+        
         Returns: (temperature_c, humidity_percent) or (None, None) on error
         """
         current_time = time.time()
@@ -68,28 +72,47 @@ class DHT:
         if current_time - self._last_reading_time < self._cache_duration:
             return self._cached_temp, self._cached_humidity
         
-        try:
-            temperature_c = self.device.temperature
-            humidity = self.device.humidity
-            
-            # Update cache if reading successful
-            if temperature_c is not None and humidity is not None:
-                self._cached_temp = temperature_c
-                self._cached_humidity = humidity
-                self._last_reading_time = current_time
-                return temperature_c, humidity
-            else:
+        # Try to read with retries (DHT sensors are unreliable)
+        for attempt in range(max_retries):
+            try:
+                # DHT sensors need at least 2 seconds between reads
+                # Check if enough time has passed since last read attempt
+                if attempt > 0:
+                    time_since_last = time.time() - current_time
+                    if time_since_last < 2.0:
+                        time.sleep(2.0 - time_since_last)
+                
+                temperature_c = self.device.temperature
+                humidity = self.device.humidity
+                
+                # Update cache if reading successful
+                if temperature_c is not None and humidity is not None:
+                    self._cached_temp = temperature_c
+                    self._cached_humidity = humidity
+                    self._last_reading_time = time.time()
+                    return temperature_c, humidity
+                    
+            except RuntimeError as e:
+                # DHT sensors often throw RuntimeError - this is normal
+                # Continue to next retry if available
+                if attempt < max_retries - 1:
+                    continue
+                # Last attempt failed - return cached values if available
+                if self._cached_temp is not None:
+                    return self._cached_temp, self._cached_humidity
                 return None, None
                 
-        except RuntimeError as e:
-            # DHT sensors often throw RuntimeError - this is normal
-            # Return cached values if available, otherwise None
-            if self._cached_temp is not None:
-                return self._cached_temp, self._cached_humidity
-            return None, None
-        except Exception as e:
-            print(f"DHT sensor error: {e}")
-            return None, None
+            except Exception as e:
+                print(f"DHT sensor error: {e}")
+                # Return cached values if available
+                if self._cached_temp is not None:
+                    return self._cached_temp, self._cached_humidity
+                return None, None
+        
+        # All retries exhausted - return cached values if available
+        if self._cached_temp is not None:
+            return self._cached_temp, self._cached_humidity
+        return None, None
     
     def read_temperature(self):
         """

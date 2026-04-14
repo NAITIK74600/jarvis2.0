@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Servo Diagnostic Utility
 
-Usage: python3 tools/servo_diagnose.py [pin]
-Default pin = 12 (BCM)
+Usage: python3 tools/servo_diagnose.py [servo_name_or_pin]
+Examples:
+    python3 tools/servo_diagnose.py neck
+    python3 tools/servo_diagnose.py arm_l
+    python3 tools/servo_diagnose.py 18
 
 Features:
 - Angle test (0,45,90,135,180)
@@ -14,10 +17,21 @@ Press Ctrl+C anytime to exit.
 """
 import sys, os, time
 import pigpio
+from dotenv import load_dotenv
 
 DEFAULT_PIN = 12
 MIN_PULSE = 500
 MAX_PULSE = 2400
+SERVO_ENV_MAP = {
+    'neck': ('SERVO_PIN_NECK', 'SERVO_MIN_PULSE_NECK', 'SERVO_MAX_PULSE_NECK'),
+    'arm_l': ('SERVO_PIN_ARM_L', 'SERVO_MIN_PULSE_ARM_L', 'SERVO_MAX_PULSE_ARM_L'),
+    'arm_r': ('SERVO_PIN_ARM_R', 'SERVO_MIN_PULSE_ARM_R', 'SERVO_MAX_PULSE_ARM_R'),
+}
+
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+load_dotenv(os.path.join(PROJECT_ROOT, '.env'))
 
 class ServoDiag:
     def __init__(self, pin, min_pulse=MIN_PULSE, max_pulse=MAX_PULSE):
@@ -95,8 +109,23 @@ class ServoDiag:
 
 
 def main():
-    pin = int(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_PIN
-    diag = ServoDiag(pin)
+    target = sys.argv[1].strip().lower() if len(sys.argv) > 1 else ''
+    if target in SERVO_ENV_MAP:
+        pin_key, min_key, max_key = SERVO_ENV_MAP[target]
+        pin = int(os.getenv(pin_key, str(DEFAULT_PIN)))
+        min_pulse = int(os.getenv(min_key, str(MIN_PULSE)))
+        max_pulse = int(os.getenv(max_key, str(MAX_PULSE)))
+        print(f"Using servo '{target}' from .env: pin={pin}, pulse={min_pulse}-{max_pulse}us")
+    elif target:
+        pin = int(target)
+        min_pulse = MIN_PULSE
+        max_pulse = MAX_PULSE
+    else:
+        pin = DEFAULT_PIN
+        min_pulse = MIN_PULSE
+        max_pulse = MAX_PULSE
+
+    diag = ServoDiag(pin, min_pulse=min_pulse, max_pulse=max_pulse)
     try:
         diag.angle_test()
         diag.sweep()
