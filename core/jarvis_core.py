@@ -60,7 +60,6 @@ class JarvisCore:
         'scan_environment', 'get_last_scan',
         'capture_image_and_describe', 'security_scan',
         'display_text', 'show_face',
-        'perform_gesture', 'set_servo_position', 'center_all_servos',
         'move_forward', 'move_backward', 'turn_left', 'turn_right', 'stop_moving',
         'check_front_obstacle', 'emergency_stop',
         'get_environment_readings', 'get_all_sensor_readings',
@@ -377,9 +376,6 @@ class JarvisCore:
             "start companion mode", "stop companion mode", "smart auto on", "smart auto off",
             "escort mode on", "escort mode off", "smart auto status", "follow mode status",
             "voice mode on", "type mode on", "reply mode status",
-            "left hand up", "right hand up", "both hands up", "both hands down",
-            "arm left up", "arm right up", "arms down",
-            "neck left", "neck right", "neck center", "look left", "look right", "look center",
             "temperature batao", "humidity batao", "distance batao", "sensor check",
             "all sensor", "check sensors", "play music", "stop music",
             "salute", "wave", "namaste", "dance", "celebrate", "stunt",
@@ -396,8 +392,7 @@ class JarvisCore:
             "dikhao", "ghumo", "ghumao", "chalao", "bajao", "uthao", "karo", "kro",
         )
         hardware_targets = (
-            "temperature", "humidity", "distance", "sensor", "servo", "neck", "arm",
-            "motor", "music", "gesture", "face", "tracking", "follow", "scan",
+            "temperature", "humidity", "distance", "sensor",             "motor", "music", "gesture", "face", "tracking", "follow", "scan",
             "salute", "wave", "namaste", "dance", "celebrate", "voice mode",
             "type mode", "reply mode", "display", "camera", "alcohol", "smart auto",
             "companion mode", "escort mode", "stunt",
@@ -440,7 +435,7 @@ class JarvisCore:
             "mere bare me batao", "apne bare me batao", "khud ke bare me",
         )
         hardware_nouns = (
-            "servo", "motor", "neck", "arm", "sensor", "temperature", "humidity",
+            "motor", "sensor", "temperature", "humidity",
             "distance", "alcohol", "display", "camera", "follow me", "scan environment",
         )
 
@@ -501,12 +496,6 @@ class JarvisCore:
             "stunt_show": ("perform_combo", "stunt"),
             "wish_birthday": ("perform_combo", "celebrate"),
             "detect_obstacle": ("check_distance", ""),
-            "neck_left": ("execute_robot_command", "NECK_LEFT"),
-            "neck_right": ("execute_robot_command", "NECK_RIGHT"),
-            "neck_center": ("execute_robot_command", "NECK_CENTER"),
-            "arm_left_up": ("execute_robot_command", "ARM_LEFT_UP"),
-            "arm_right_up": ("execute_robot_command", "ARM_RIGHT_UP"),
-            "arms_down": ("execute_robot_command", "RESET_POSTURE"),
             "wave": ("execute_robot_command", "GESTURE_WAVE"),
             "namaste": ("execute_robot_command", "GESTURE_NAMASTE"),
         }

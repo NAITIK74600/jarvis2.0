@@ -114,7 +114,7 @@ class HybridIntelligenceRouter:
         
         # Direct hardware control phrases
         (r'\b(move|turn|rotate|stop)\s+(robot|forward|backward|left|right)\b', 'robot'),
-        (r'\b(servo|motor)\s+(angle|position|speed)\b', 'robot'),
+        (r'\b(motor)\s+(speed|direction)\b', 'robot'),
         (r'\bscan\s+(environment|area)\b', 'robot'),
     ]
     

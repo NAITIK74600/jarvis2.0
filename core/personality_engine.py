@@ -429,7 +429,7 @@ class PersonalityEnhancer:
             responses = [
                 "Mere creator Naitik Sir hain! Chandigarh University mein MCA kar rahe hain, AI & ML specialization. Unhone mujhe apne haathon se banaya hai — poori coding, hardware, sensors, sab kuch! Mujhe unpe bahut garv hai, Sir.",
                 "JARVIS ka creator? Naitik Sir! Python, AI, LangChain, OpenCV — sab unka kaam hai. Chandigarh University, MCA student, aur ek genius engineer. Main unki creation hoon aur proud hoon!",
-                "Sir, mere creator Naitik hain — ek brilliant AI & ML student jo Chandigarh University mein padhte hain. Raspberry Pi pe mujhe zinda kiya, 6 sensors lagaye, 3 servos, LCD display — sab unka vision hai!",
+                "Sir, mere creator Naitik hain — ek brilliant AI & ML student jo Chandigarh University mein padhte hain. Raspberry Pi pe mujhe zinda kiya, 6 sensors lagaye, LCD display — sab unka vision hai!",
             ]
             return {
                 "intercept": True,

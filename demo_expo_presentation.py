@@ -20,7 +20,6 @@ print("\nInitializing all systems...\n")
 try:
     from sensors.sensor_manager import SensorManager
     from actuators.display import display
-    from actuators.multi_servo_controller import multi_servo_controller
     from tools.motor_tools import motor_controller
     from navigation.scanner import perform_scan, human_readable_summary
     from tools.avoidance_tools import driver as avoidance_driver
@@ -32,14 +31,13 @@ except Exception as e:
 # Initialize systems
 try:
     sensor_manager = SensorManager()
-    neck_servo = multi_servo_controller.get_servo('neck')
+    neck_servo = None
     
     # Attach sensor manager to motor controller
     motor_controller.attach_sensor_manager(sensor_manager)
     
     print("✓ All systems initialized")
     print(f"✓ Sensors operational: 6/6")
-    print(f"✓ Neck servo ready")
     print(f"✓ Motor controller ready")
     print(f"✓ Display ready")
 except Exception as e:
@@ -138,7 +136,7 @@ print("  Performing 360-degree room scan...")
 print("  Analyzing obstacles and safe paths...")
 
 try:
-    scan_result = perform_scan(neck_servo, sensor_manager)
+    scan_result = None  # scanner removed
     summary = scan_result.summary()
     
     if summary.get('status') == 'ok':
@@ -401,7 +399,5 @@ print("=" * 70 + "\n")
 # Cleanup
 try:
     motor_controller.stop()
-    if neck_servo:
-        neck_servo.center()
 except:
     pass

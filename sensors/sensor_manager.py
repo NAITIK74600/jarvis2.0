@@ -206,7 +206,7 @@ class SensorManager:
             return None
         try:
             d = self.ultrasonic_sensor.measure_distance(samples=3, retries=retries)
-            if d and d >= 0:
+            if d is not None and d >= 0:
                 return d
         except Exception as e:
             print(f"[ULTRASONIC] get_distance error: {e}")

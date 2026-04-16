@@ -77,7 +77,7 @@ class GreetingManager:
         status_options = [
             "Sensors are calibrated. Motors responding. Display is live.",
             "All subsystems initialized. Running full diagnostics — everything checks out.",
-            "Hardware diagnostics complete. Sensors, servos, and communications — all green.",
+            "Hardware diagnostics complete. Sensors and communications — all green.",
         ]
         return random.choice(status_options)
 

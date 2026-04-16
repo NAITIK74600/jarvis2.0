@@ -2,8 +2,7 @@
 
 Provides a single location to expose a `simulation_mode` flag for code that
 previously depended on centralized GPIO initialization. We intentionally do
-NOT globally set up or clean up RPi.GPIO here anymore because the servo has
-been migrated to `pigpio` (which manages its own daemon) and other sensors
+NOT globally set up or clean up RPi.GPIO here anymore because sensors
 either simulate or manage their own lightweight setup.
 
 If RPi.GPIO cannot be imported (e.g. running on a dev machine), we enter
@@ -38,6 +37,7 @@ class HardwareManager:
 			if current_mode is None:
 				GPIO.setmode(GPIO.BCM)
 				print("[HardwareManager] GPIO mode set to BCM.")
+			GPIO.setwarnings(False)
 		except Exception:
 			self.simulation_mode = True
 			return

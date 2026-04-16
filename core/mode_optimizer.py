@@ -25,7 +25,7 @@ class ModeOptimizer:
             
             # Direct hardware control
             'move forward', 'move backward', 'turn left', 'turn right', 'stop moving',
-            'servo angle', 'motor control',
+            'motor control',
 
             # Distance/rotation movement
             'cm forward', 'cm backward', 'cm aage', 'cm peeche',
@@ -159,8 +159,8 @@ class ModeOptimizer:
             'kab ', 'kaha ', 'kyun ',
         )
         hardware_query_markers = (
-            'temperature', 'humidity', 'distance', 'sensor', 'servo', 'motor',
-            'neck', 'arm', 'scan environment', 'follow me', 'bodyguard mode on',
+            'temperature', 'humidity', 'distance', 'sensor', 'motor',
+            'scan environment', 'follow me', 'bodyguard mode on',
             'avoidance', 'salute karo', 'wave karo', 'namaste karo',
         )
         if ('?' in user_input_lower or any(user_input_lower.startswith(prefix) for prefix in question_starters)) and not any(

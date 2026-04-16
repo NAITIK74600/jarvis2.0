@@ -9,6 +9,16 @@ if [ ! -d "$VENV_DIR" ]; then
   exit 3
 fi
 
+# Block dual-instance: if jarvis.service (web_ui.py) is already running,
+# running main.py too will create a second pigpiod client that fights for
+# servo pins BCM 18/25/23 — causing servos to hang or not respond.
+if pgrep -f "web_ui.py" > /dev/null 2>&1; then
+  echo "ERROR: jarvis.service (web_ui.py) is already running." >&2
+  echo "Stop it first before starting main.py:" >&2
+  echo "    sudo systemctl stop jarvis" >&2
+  exit 1
+fi
+
 # Start pigpiod if not running (required for servo control)
 if ! pgrep -x "pigpiod" > /dev/null; then
     echo "Starting pigpio daemon..."

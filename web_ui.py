@@ -12,6 +12,7 @@ import time
 import json
 import threading
 import traceback
+from queue import Queue, Empty
 import subprocess
 import re
 
@@ -60,18 +61,11 @@ _last_cmd_time = 0.0
 _cmd_dedupe_lock = threading.Lock()
 _manual_override_until = 0.0
 _interaction_runtime = {"companion_state": None}
-_servo_cmd_state_lock = threading.Lock()
-_servo_last_cmd = {
-  "neck": {"angle": None, "at": 0.0},
-  "arm_l": {"angle": None, "at": 0.0},
-  "arm_r": {"angle": None, "at": 0.0},
-}
 
-# Scanner state (replaces main.py module-level globals)
+# Scanner state
 last_scan_result = None
 face_tracker = None
 person_follower = None
-
 
 def _log(msg, tag=None):
     """Thread-safe log: print + store in buffer."""
@@ -155,7 +149,7 @@ def _classify_input_type(text: str) -> str:
     "happy birthday", "birthday", "wish", "bday",
     "birthday wish", "janamdin", "janmdin", "wish kro", "wish karo",
     "kro", "karo", "bolo", "bolo na", "hath", "haath",
-    "greet", "gesture", "wave", "raise", "arm", "servo",
+    "greet", "gesture", "wave", "raise",
     "aage", "peeche", "baaye", "daaye", "chal", "chalo", "jao",
     "ruko", "ruk", "ghumo", "ghoomo", "ghuma", "ghumao",
     "left", "right", "forward", "backward",
@@ -412,12 +406,30 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
 .rc-speed input[type=range]{flex:1;accent-color:var(--accent);height:6px}
 
 /* Servo controls */
-.servo-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);width:270px}
-.servo-row label{min-width:50px;font-weight:500}
-.servo-row input[type=range]{flex:1;accent-color:var(--accent)}
-.servo-row span{min-width:35px;text-align:right;color:var(--accent);font-weight:700;font-size:13px}
+.servo-section{width:100%;max-width:300px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.servo-section h4{color:var(--accent);font-size:12px;letter-spacing:1px;font-weight:700;display:flex;align-items:center;justify-content:space-between}
+.servo-row{display:flex;flex-direction:column;gap:3px}
+.servo-row label{font-size:10px;color:var(--text2);display:flex;justify-content:space-between;align-items:center}
+.servo-row label span{font-size:12px;font-weight:bold;color:var(--accent)}
+.servo-row input[type=range]{width:100%;accent-color:var(--accent);height:6px;cursor:pointer}
+.servo-presets{display:flex;gap:4px;flex-wrap:wrap}
+.servo-presets button{padding:3px 8px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text2);font-size:10px;cursor:pointer;transition:all .12s}
+.servo-presets button:active{background:var(--accent2);color:#fff;border-color:var(--accent)}
+.relax-btn{padding:8px 0;width:100%;border:1px solid #f85149;border-radius:8px;background:transparent;color:#f85149;font-size:12px;font-weight:bold;cursor:pointer;letter-spacing:1px;transition:all .15s}
+.relax-btn:active{background:#f8514920;transform:scale(0.97)}
+.servo-status-dot{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block;margin-left:6px;box-shadow:0 0 4px var(--green)}
+.servo-status-dot.off{background:var(--red);box-shadow:0 0 4px var(--red)}
+
+/* Gesture pad */
+.gpad-wrap{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;max-width:300px}
+.gpad-wrap h4{color:var(--accent);font-size:12px;letter-spacing:1px;font-weight:700;align-self:flex-start}
+#gesture-pad{width:100%;height:160px;background:var(--surface);border:1px solid var(--border);border-radius:12px;position:relative;touch-action:none;cursor:crosshair;overflow:hidden}
+#gesture-pad::after{content:'Drag to move NECK';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--text2);pointer-events:none;opacity:.4}
+#gpad-dot{width:24px;height:24px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);position:absolute;transform:translate(-50%,-50%);top:50%;left:50%;transition:left .05s,top .05s;pointer-events:none}
+.gpad-axis{display:flex;justify-content:space-between;font-size:10px;color:var(--text2);width:100%;padding:0 4px}
 
 /* Gesture grid */
+.gesture-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;max-width:340px}
 .gesture-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;max-width:340px}
 .gest-btn{padding:10px 4px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text2);font-size:11px;cursor:pointer;text-align:center;transition:all .15s;font-weight:500}
 .gest-btn:hover{border-color:var(--accent);color:var(--text)}
@@ -617,67 +629,57 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
 
     <hr style="border-color:var(--border);width:260px;margin:4px 0">
 
-    <!-- Servo Calibration -->
-    <h4 style="color:var(--accent);font-size:12px;letter-spacing:1px;margin:0">🔧 SERVO CALIBRATION</h4>
-    <p style="font-size:9px;color:var(--text2);margin:0;width:260px;text-align:center">Live servo limits are loaded from backend to avoid jams and wrong ranges.</p>
+    <!-- ── SERVO CONTROL ── -->
+    <div class="servo-section" id="servo-panel">
+      <h4>🦾 SERVO CONTROL
+        <button class="relax-btn" style="width:auto;padding:4px 10px;font-size:10px" onclick="relaxAll()">⏹ Relax All</button>
+      </h4>
 
-    <!-- Neck Servo -->
-    <div class="servo-row">
-      <label>Neck:</label>
-      <input type="range" id="servo-neck" min="30" max="140" value="100" step="1" oninput="servoMove('neck',this.value)" onchange="servoCommit('neck',this.value)">
-      <span id="servo-neck-val">100°</span>
-    </div>
-    <div style="display:flex;justify-content:space-between;width:260px;font-size:8px;color:var(--text2);margin-top:-4px;padding:0 30px 0 30px"><span id="servo-neck-min-lbl">RIGHT 30°</span><span id="servo-neck-mid-lbl">FRONT 100°</span><span id="servo-neck-max-lbl">LEFT 140°</span></div>
+      <!-- Neck -->
+      <div class="servo-row">
+        <label>Neck<span id="servo-val-neck">90°</span></label>
+        <input type="range" id="servo-neck" min="40" max="130" value="90" step="2"
+               oninput="servoSlider('neck',this.value)">
+        <div class="servo-presets">
+          <button onclick="servoPreset('neck',130)">◀ Left</button>
+          <button onclick="servoPreset('neck',90)">● Center</button>
+          <button onclick="servoPreset('neck',50)">Right ▶</button>
+        </div>
+      </div>
 
-    <!-- Arm L Servo -->
-    <div class="servo-row">
-      <label>Arm L:</label>
-      <input type="range" id="servo-arm_l" min="0" max="180" value="150" step="1" oninput="servoMove('arm_l',this.value)" onchange="servoCommit('arm_l',this.value)">
-      <span id="servo-arm_l-val">150°</span>
-    </div>
-    <div style="display:flex;justify-content:space-between;width:260px;font-size:8px;color:var(--text2);margin-top:-4px;padding:0 30px 0 30px"><span id="servo-arm_l-min-lbl">UP 0°</span><span id="servo-arm_l-mid-lbl">CENTER 59°</span><span id="servo-arm_l-max-lbl">DOWN 150°</span></div>
+      <!-- Arm L -->
+      <div class="servo-row">
+        <label>Arm Left<span id="servo-val-arm_l">120°</span></label>
+        <input type="range" id="servo-arm_l" min="10" max="160" value="120" step="3"
+               oninput="servoSlider('arm_l',this.value)">
+        <div class="servo-presets">
+          <button onclick="servoPreset('arm_l',100)">▲ Up</button>
+          <button onclick="servoPreset('arm_l',120)">● Idle</button>
+          <button onclick="servoPreset('arm_l',150)">▼ Down</button>
+        </div>
+      </div>
 
-    <!-- Arm R Servo -->
-    <div class="servo-row">
-      <label>Arm R:</label>
-      <input type="range" id="servo-arm_r" min="0" max="180" value="0" step="1" oninput="servoMove('arm_r',this.value)" onchange="servoCommit('arm_r',this.value)">
-      <span id="servo-arm_r-val">0°</span>
-    </div>
-    <div style="display:flex;justify-content:space-between;width:260px;font-size:8px;color:var(--text2);margin-top:-4px;padding:0 30px 0 30px"><span id="servo-arm_r-min-lbl">DOWN 0°</span><span id="servo-arm_r-mid-lbl">CENTER 91°</span><span id="servo-arm_r-max-lbl">UP 160°</span></div>
+      <!-- Arm R -->
+      <div class="servo-row">
+        <label>Arm Right<span id="servo-val-arm_r">91°</span></label>
+        <input type="range" id="servo-arm_r" min="10" max="160" value="91" step="3"
+               oninput="servoSlider('arm_r',this.value)">
+        <div class="servo-presets">
+          <button onclick="servoPreset('arm_r',120)">▲ Up</button>
+          <button onclick="servoPreset('arm_r',91)">● Idle</button>
+          <button onclick="servoPreset('arm_r',60)">🫡 Salute</button>
+        </div>
+      </div>
 
-    <!-- Quick test buttons -->
-    <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin-top:2px">
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoTest('neck','right')">Neck Right</button>
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoTest('neck','center')">Neck Center</button>
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoTest('neck','left')">Neck Left</button>
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoToggleReverse('neck')">Neck Reverse</button>
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoSaveCurrent('neck','center')">Save Neck Front</button>
+      <!-- Quick servo actions -->
+      <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:center;margin-top:2px">
+        <button class="qbtn" style="font-size:10px;padding:4px 8px" onclick="servoPreset('neck',90);servoPreset('arm_l',120);servoPreset('arm_r',91)">🎯 All Center</button>
+        <button class="qbtn" style="font-size:10px;padding:4px 8px" onclick="gesture('raise_both')">🙌 Raise Both</button>
+        <button class="qbtn" style="font-size:10px;padding:4px 8px" onclick="gesture('salute')">🫡 Salute</button>
+        <button class="qbtn" style="font-size:10px;padding:4px 8px" onclick="gesture('wave')">👋 Wave</button>
+      </div>
+      <div id="servo-msg" style="font-size:10px;color:var(--text2);text-align:center;min-height:14px"></div>
     </div>
-    <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center">
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoTest('arm_l','up')">ArmL Up</button>
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoTest('arm_l','center')">ArmL Center</button>
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoTest('arm_l','down')">ArmL Down</button>
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoToggleReverse('arm_l')">ArmL Reverse</button>
-    </div>
-    <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center">
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoSaveCurrent('arm_l','up')">Save ArmL Up</button>
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoSaveCurrent('arm_l','center')">Save ArmL Center</button>
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoSaveCurrent('arm_l','down')">Save ArmL Down</button>
-    </div>
-    <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center">
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoTest('arm_r','up')">ArmR Up</button>
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoTest('arm_r','center')">ArmR Center</button>
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoTest('arm_r','down')">ArmR Down</button>
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoToggleReverse('arm_r')">ArmR Reverse</button>
-    </div>
-    <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center">
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoSaveCurrent('arm_r','up')">Save ArmR Up</button>
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoSaveCurrent('arm_r','center')">Save ArmR Center</button>
-      <button class="qbtn" style="font-size:9px;padding:4px 8px" onclick="servoSaveCurrent('arm_r','down')">Save ArmR Down</button>
-    </div>
-    <button class="qbtn" style="font-size:10px;padding:6px 16px;background:var(--accent2);color:var(--accent);border-color:var(--accent);margin-top:4px" onclick="servoTest('all','center')">🎯 Front + Hands Center</button>
-    <button class="qbtn" style="font-size:10px;padding:6px 16px;background:var(--accent2);color:var(--accent);border-color:var(--accent);margin-top:4px" onclick="servoSaveAllCurrent()">💾 Save Current Calibration</button>
-    <button class="qbtn" style="font-size:10px;padding:6px 16px;margin-top:4px" onclick="servoRelaxAll()">🪫 Relax All Servos</button>
 
     <hr style="border-color:var(--border);width:260px;margin:4px 0">
 
@@ -739,8 +741,46 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
 
 <!-- ═══════ TAB 3: Gestures ═══════ -->
 <div id="panel-gestures" class="tab-panel">
-  <div style="padding:12px;display:flex;flex-direction:column;gap:10px;align-items:center;flex:1">
-    <h3 style="color:var(--accent);font-size:14px">🤖 GESTURES & COMBOS</h3>
+  <div style="padding:12px;display:flex;flex-direction:column;gap:10px;align-items:center;flex:1;overflow-y:auto">
+    <h3 style="color:var(--accent);font-size:14px">🤖 GESTURES & SERVO CONTROL</h3>
+
+    <!-- Gesture Touchpad for Neck -->
+    <div class="gpad-wrap">
+      <h4>🕹️ Neck Gesture Pad <span style="font-size:10px;color:var(--text2)">(drag left/right)</span></h4>
+      <div id="gesture-pad">
+        <div id="gpad-dot"></div>
+      </div>
+      <div class="gpad-axis">
+        <span>◀ Left (130°)</span>
+        <span id="gpad-neck-val">90°</span>
+        <span>Right (50°) ▶</span>
+      </div>
+    </div>
+
+    <!-- Arm quick controls -->
+    <div style="width:100%;max-width:300px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 12px">
+      <div style="font-size:11px;color:var(--accent);font-weight:700;margin-bottom:8px">🦾 ARM QUICK CONTROL</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:center">
+          <div style="font-size:10px;color:var(--text2)">Left Arm</div>
+          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_l',100)">▲ Up</button>
+          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_l',120)">● Idle</button>
+          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_l',150)">▼ Down</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:center">
+          <div style="font-size:10px;color:var(--text2)">Right Arm</div>
+          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_r',120)">▲ Up</button>
+          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_r',91)">● Idle</button>
+          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_r',60)">🫡 Salute</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Relax All -->
+    <button class="relax-btn" style="width:100%;max-width:300px" onclick="relaxAll()">⏹ RELAX ALL SERVOS</button>
+
+    <!-- Gesture buttons -->
+    <h4 style="color:var(--text2);font-size:12px;align-self:flex-start;padding-left:4px">Body Gestures</h4>
     <div class="gesture-grid">
       <button class="gest-btn" onclick="gesture('namaste')">🙏 Namaste</button>
       <button class="gest-btn" onclick="gesture('wave')">👋 Wave</button>
@@ -755,7 +795,7 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
       <button class="gest-btn" onclick="gesture('center_all')">🎯 Center</button>
       <button class="gest-btn" onclick="gesture('alert')">⚠️ Alert</button>
     </div>
-    <h4 style="color:var(--text2);font-size:12px;margin-top:4px">Combos (Voice + Gesture + LCD)</h4>
+    <h4 style="color:var(--text2);font-size:12px;margin-top:4px;align-self:flex-start;padding-left:4px">Combos (Voice + Gesture + LCD)</h4>
     <div class="gesture-grid">
       <button class="gest-btn" onclick="send('perform combo dance')">💃 Dance</button>
       <button class="gest-btn" onclick="send('perform combo celebrate')">🎊 Celebrate</button>
@@ -766,6 +806,7 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
       <button class="gest-btn" onclick="send('greet visitor')">🎉 Greet</button>
       <button class="gest-btn" onclick="send('showcase sensors')">📊 Showcase</button>
     </div>
+    <div id="gest-status" style="font-size:10px;color:var(--text2);min-height:14px;text-align:center;padding-bottom:8px"></div>
   </div>
 </div>
 
@@ -869,7 +910,8 @@ const modelSelectEl=document.getElementById('model-select');
 function switchTab(name){
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===name));
   document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+name));
-  if(name==='rc'){loadMotorConfig();loadServoConfig();}
+  if(name==='rc'){loadMotorConfig();pollServoStatus();}
+  if(name==='gestures'){pollServoStatus();}
   if(name==='visitors'){refreshVisitorData();startVtPoll();}else{stopVtPoll();}
 }
 
@@ -1115,306 +1157,174 @@ document.addEventListener('keyup',e=>{
   rcStop();
 });
 
-/* ═══════ SERVO CONTROL ═══════ */
-function servoMove(name,val){
-  const safeAngle = clampServoAngle(name, parseInt(val, 10));
-  document.getElementById('servo-'+name).value=safeAngle;
-  document.getElementById('servo-'+name+'-val').textContent=safeAngle+'°';
-  queueServoSend(name, safeAngle, false);
-}
-
-function servoCommit(name,val){
-  const safeAngle = clampServoAngle(name, parseInt(val, 10));
-  const st = servoSendState[name] || (servoSendState[name] = {timer:null, inFlight:false, queued:null});
-  st.queued = {angle:safeAngle, detach:false};
-  if (st.timer){
-    clearTimeout(st.timer);
-    st.timer = null;
-  }
-  flushServoSend(name);
-}
-
-// Throttle servo slider updates to prevent request floods that can cause lag/hangs.
-const SERVO_DRAG_DEBOUNCE_MS = 220;
-const servoSendState = {
-  neck: {timer:null, inFlight:false, queued:null},
-  arm_l: {timer:null, inFlight:false, queued:null},
-  arm_r: {timer:null, inFlight:false, queued:null},
-};
-const servoCenters = {neck:100, arm_l:150, arm_r:0};
-const servoMidpoints = {neck:100, arm_l:59, arm_r:91};
-const servoIdleAngles = {neck:100, arm_l:59, arm_r:91};
-const servoRanges = {
-  neck: {min:30, max:140},
-  arm_l: {min:0, max:180},
-  arm_r: {min:0, max:180},
-};
-const servoNamedAngles = {
-  neck: {left:140, center:100, right:30},
-  arm_l: {up:0, center:59, mid:59, idle:59, down:150},
-  arm_r: {down:0, center:91, mid:91, idle:91, up:160, salute:10},
-};
-
-function clampServoAngle(name, angle){
-  const r = servoRanges[name] || {min:0, max:180};
-  const a = Number.isFinite(angle) ? angle : parseInt(angle, 10);
-  return Math.min(r.max, Math.max(r.min, Number.isFinite(a) ? a : 90));
-}
-
-function queueServoSend(name, angle, detach=false){
-  const st = servoSendState[name] || (servoSendState[name] = {timer:null, inFlight:false, queued:null});
-  st.queued = {angle:clampServoAngle(name, angle), detach:!!detach};
-  if (st.timer) clearTimeout(st.timer);
-  st.timer = setTimeout(()=>flushServoSend(name), SERVO_DRAG_DEBOUNCE_MS);
-}
-
-function flushServoSend(name){
-  const st = servoSendState[name];
-  if (!st) return;
-  st.timer = null;
-
-  if (st.inFlight){
-    st.timer = setTimeout(()=>flushServoSend(name), 50);
-    return;
-  }
-
-  if (st.queued === null || st.queued === undefined) return;
-  const queued = st.queued;
-  const angle = clampServoAngle(name, queued.angle);
-  const detach = !!queued.detach;
-  st.queued = null;
-  st.inFlight = true;
-
-  fetch('/api/servo',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({servo:name,angle:angle,detach:detach})
-  }).then(async (resp)=>{
-    let payload = null;
-    try { payload = await resp.json(); } catch(e) {}
-    // Servo lock contention can happen during gestures; retry the latest value.
-    if (resp.status === 429 || (payload && payload.busy)) {
-      st.queued = {angle:angle, detach:detach};
-      return;
-    }
-    if (payload && payload.ok) {
-      const appliedAngle = clampServoAngle(name, payload.angle);
-      const slider = document.getElementById('servo-'+name);
-      const valEl = document.getElementById('servo-'+name+'-val');
-      if (slider) slider.value = String(appliedAngle);
-      if (valEl) valEl.textContent = appliedAngle + '°';
-    }
-  }).catch(()=>{
-    st.queued = {angle:angle, detach:detach};
-  }).finally(()=>{
-    st.inFlight = false;
-    if (st.queued !== null && st.queued !== undefined){
-      st.timer = setTimeout(()=>flushServoSend(name), SERVO_DRAG_DEBOUNCE_MS);
-    }
-  });
-}
-
-function servoRelaxAll(){
-  fetch('/api/servo_detach',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({servo:'all'})
-  }).catch(()=>{});
-}
-
-function servoToggleReverse(name){
-  fetch('/api/servo_reverse',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({servo:name})
-  }).then(r=>r.json()).then(d=>{
-    if(!d || !d.ok) return;
-    const st = servoSendState[name];
-    if(st){
-      if(st.timer) clearTimeout(st.timer);
-      st.timer = null;
-      st.queued = null;
-    }
-    return loadServoConfig();
-  }).catch(()=>{});
-}
-
-function servoSaveCurrent(name,target){
-  const slider = document.getElementById('servo-'+name);
-  if(!slider) return Promise.resolve(false);
-  const angle = clampServoAngle(name, parseInt(slider.value, 10));
-  return fetch('/api/servo_calibration',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({servo:name,target:target,angle:angle,persist_reverse:true})
-  }).then(r=>r.json()).then(d=>{
-    if(!d || !d.ok) return false;
-    return loadServoConfig().then(()=>true);
-  }).catch(()=>false);
-}
-
-function servoSaveAllCurrent(){
-  return Promise.all([
-    servoSaveCurrent('neck','center'),
-    servoSaveCurrent('arm_l','up'),
-    servoSaveCurrent('arm_l','center'),
-    servoSaveCurrent('arm_l','down'),
-    servoSaveCurrent('arm_r','up'),
-    servoSaveCurrent('arm_r','center'),
-    servoSaveCurrent('arm_r','down')
-  ]).catch(()=>{});
-}
-
-function loadServoConfig(){
-  return fetch('/api/servo_config').then(r=>r.json()).then(d=>{
-    if (!d || !d.ok || !d.servos) return;
-    applyServoConfig(d.servos);
-    return true;
-  }).catch(()=>false);
-}
-
-function applyServoConfig(cfg){
-  ['neck','arm_l','arm_r'].forEach(name=>{
-    const c = cfg[name];
-    const slider = document.getElementById('servo-'+name);
-    const valEl = document.getElementById('servo-'+name+'-val');
-    if (!c || !slider || !valEl) return;
-
-    const min = Number(c.min_angle);
-    const max = Number(c.max_angle);
-    const preferredCenter = Number.isFinite(c.center_angle) ? Number(c.center_angle) : Math.round((min + max) / 2);
-    const preferredMid = Number.isFinite(c.mid_angle) ? Number(c.mid_angle) : Math.round((min + preferredCenter) / 2);
-    const preferredIdle = Number.isFinite(c.idle_angle) ? Number(c.idle_angle) : preferredMid;
-    const preferredUp = Number.isFinite(c.up_angle) ? Number(c.up_angle) : (c.reverse ? max : min);
-    const center = Number.isFinite(c.current_angle) ? Number(c.current_angle) : preferredCenter;
-    servoCenters[name] = Math.min(max, Math.max(min, preferredCenter));
-    servoMidpoints[name] = Math.min(max, Math.max(min, preferredMid));
-    servoIdleAngles[name] = Math.min(max, Math.max(min, preferredIdle));
-    servoRanges[name] = {min:min, max:max};
-
-    slider.min = String(min);
-    slider.max = String(max);
-    slider.value = String(Math.min(max, Math.max(min, center)));
-    valEl.textContent = slider.value + '°';
-
-    const minLbl = document.getElementById('servo-'+name+'-min-lbl');
-    const midLbl = document.getElementById('servo-'+name+'-mid-lbl');
-    const maxLbl = document.getElementById('servo-'+name+'-max-lbl');
-
-    if (name === 'neck'){
-      servoNamedAngles[name] = c.reverse
-        ? {left:max, center:servoCenters[name], right:min}
-        : {left:max, center:servoCenters[name], right:min};
-      if (c.reverse){
-        if (minLbl) minLbl.textContent = 'LEFT ' + min + '°';
-        if (midLbl) midLbl.textContent = 'FRONT ' + servoCenters[name] + '°';
-        if (maxLbl) maxLbl.textContent = 'RIGHT ' + max + '°';
-      } else {
-        if (minLbl) minLbl.textContent = 'RIGHT ' + min + '°';
-        if (midLbl) midLbl.textContent = 'FRONT ' + servoCenters[name] + '°';
-        if (maxLbl) maxLbl.textContent = 'LEFT ' + max + '°';
-      }
-    } else {
-      const upAngle = preferredUp;
-      const downAngle = servoCenters[name];
-      const midAngle = servoMidpoints[name];
-      const idleAngle = servoIdleAngles[name];
-      servoNamedAngles[name] = {up:upAngle, center:midAngle, mid:midAngle, idle:idleAngle, down:downAngle};
-      if (c.reverse){
-        if (minLbl) minLbl.textContent = 'DOWN ' + min + '°';
-        if (midLbl) midLbl.textContent = 'CENTER ' + midAngle + '°';
-        if (maxLbl) maxLbl.textContent = 'UP ' + upAngle + '°';
-      } else {
-        if (minLbl) minLbl.textContent = 'UP ' + min + '°';
-        if (midLbl) midLbl.textContent = 'CENTER ' + midAngle + '°';
-        if (maxLbl) maxLbl.textContent = 'DOWN ' + downAngle + '°';
-      }
-    }
-  });
-}
-function servoTest(name,angle){
-  if(typeof angle === 'string'){
-    const named = servoNamedAngles[name] || {};
-    if(Object.prototype.hasOwnProperty.call(named, angle)){
-      angle = named[angle];
-    }
-  }
-  if(name==='all'&&angle==='center'){
-    ['neck','arm_l','arm_r'].forEach(s=>{
-      let v=s==='neck' ? (servoCenters[s] ?? 90) : (servoIdleAngles[s] ?? servoMidpoints[s] ?? 90);
-      document.getElementById('servo-'+s).value=v;
-      document.getElementById('servo-'+s+'-val').textContent=v+'°';
-      servoCommit(s,v);
-    });
-    return;
-  }
-  const safeAngle = clampServoAngle(name, parseInt(angle,10));
-  document.getElementById('servo-'+name).value=safeAngle;
-  document.getElementById('servo-'+name+'-val').textContent=safeAngle+'°';
-  servoCommit(name,safeAngle);
-}
-
-/* ═══════ IP CAMERA ═══════ */
-let _camUrl='';
-function toggleCam(){
-  let url=document.getElementById('cam-url').value.trim();
-  const feed=document.getElementById('cam-feed');
-  const img=document.getElementById('cam-img');
-  const btn=document.getElementById('cam-toggle-btn');
-  const actions=document.getElementById('cam-actions');
-  const status=document.getElementById('cam-status');
-  if(feed.style.display==='none'||feed.style.display===''){
-    if(!url){alert('Enter IP Webcam URL\\ne.g. 192.168.1.5:8080');return;}
-    // Auto-fix URL: add http:// if missing, append /video if no path
-    if(!url.startsWith('http'))url='http://'+url;
-    const u=new URL(url);
-    if(u.pathname==='/'||u.pathname===''){
-      // Try common MJPEG paths
-      url=u.origin+'/video';
-    }
-    _camUrl=url.replace(/\/video$/,'')||url;
-    img.onerror=()=>{
-      // Try /shot.jpg for still image fallback
-      status.textContent='STILL';
-      img.onerror=()=>{feed.style.display='none';actions.style.display='none';btn.textContent='📹';addLog({ts:new Date().toLocaleTimeString(),msg:'Camera failed — check URL & IP Webcam app',tag:'error'});};
-      _camStillMode=true;_camStillRefresh();
-    };
-    img.onload=()=>{status.textContent='LIVE';};
-    img.src=url;
-    feed.style.display='block';actions.style.display='flex';btn.textContent='⏹️';
-    // Save URL to server
-    fetch('/api/cam_url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:_camUrl})}).catch(()=>{});
-  } else {
-    img.src='';feed.style.display='none';actions.style.display='none';btn.textContent='📹';
-    _camStillMode=false;clearInterval(_camStillTimer);
-  }
-}
-let _camStillMode=false,_camStillTimer=null;
-function _camStillRefresh(){
-  clearInterval(_camStillTimer);
-  const img=document.getElementById('cam-img');
-  _camStillTimer=setInterval(()=>{
-    if(!_camStillMode)return clearInterval(_camStillTimer);
-    img.src=_camUrl+'/shot.jpg?t='+Date.now();
-  },500);
-  img.src=_camUrl+'/shot.jpg?t='+Date.now();
-}
-function camCapture(){
-  const img=document.getElementById('cam-img');
-  const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
-  c.getContext('2d').drawImage(img,0,0);
-  const a=document.createElement('a');a.href=c.toDataURL('image/jpeg');a.download='jarvis_capture.jpg';a.click();
-  addLog({ts:new Date().toLocaleTimeString(),msg:'Photo captured',tag:'info'});
-}
 
 /* ═══════ GESTURE ═══════ */
 let _gestBusy=false;
+let _gestTimer=null;
 function gesture(name){
   if(_gestBusy)return;
   _gestBusy=true;
+  // Safety: force unlock after 4s even if fetch hangs
+  clearTimeout(_gestTimer);
+  _gestTimer=setTimeout(()=>{_gestBusy=false;},4000);
+  const msg=document.getElementById('gest-status');
+  if(msg){msg.textContent='⏳ Running: '+name;}
   fetch('/api/gesture',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({name:name})}).catch(()=>{}).finally(()=>{setTimeout(()=>{loadServoConfig();_gestBusy=false;},2000);});
+    body:JSON.stringify({name:name})})
+  .then(r=>r.json()).then(d=>{
+    if(msg){msg.textContent=d.ok?('✅ '+name):(d.error||'⚠️ Error');}
+  })
+  .catch(()=>{if(msg)msg.textContent='⚠️ Connection error';})
+  .finally(()=>{setTimeout(()=>{_gestBusy=false;clearTimeout(_gestTimer);if(msg)msg.textContent='';},2200);});
 }
+
+/* ═══════ SERVO CONTROL ═══════ */
+/* Unified throttle + AbortController — NEVER freezes, NEVER accumulates stale fetches */
+const _SERVO_MS = 55;              // min ms between sends per servo (~18Hz max)
+let _servoTimers = {};             // name → deferred setTimeout id
+let _servoAbort = {};              // name → AbortController (cancel stale in-flight)
+let _servoLastSend = {};           // name → timestamp of last actual send
+
+// servoSlider: called on oninput (every drag tick) — immediate, no smooth
+function servoSlider(name, angle){
+  angle=parseInt(angle,10);
+  const vl=document.getElementById('servo-val-'+name);
+  if(vl) vl.textContent=angle+'°';
+  _servoPost(name, angle, false);
+}
+
+// servoPreset: preset buttons & gesture pad — use smooth move
+function servoPreset(name, angle){
+  angle=parseInt(angle,10);
+  ['servo-'+name,'servo2-'+name].forEach(id=>{
+    const el=document.getElementById(id);if(el)el.value=angle;
+  });
+  const vl=document.getElementById('servo-val-'+name);
+  if(vl) vl.textContent=angle+'°';
+  _servoPost(name, angle, true);
+}
+
+function _servoPost(name, angle, smooth) {
+  const now = Date.now();
+  const last = _servoLastSend[name] || 0;
+  const gap = now - last;
+
+  // Within throttle window — schedule ONE trailing send (replaces any previous)
+  if (gap < _SERVO_MS) {
+    clearTimeout(_servoTimers[name]);
+    _servoTimers[name] = setTimeout(() => {
+      _servoTimers[name] = null;
+      _servoPost(name, angle, smooth);
+    }, _SERVO_MS - gap);
+    return;
+  }
+
+  // Ready to send — abort any still-in-flight fetch for this servo
+  if (_servoAbort[name]) {
+    try { _servoAbort[name].abort(); } catch(e){}
+  }
+  const ac = new AbortController();
+  _servoAbort[name] = ac;
+  _servoLastSend[name] = now;
+
+  const msg = document.getElementById('servo-msg');
+  fetch('/api/servo/move', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ servo: name, angle: angle, smooth: !!smooth }),
+    signal: ac.signal
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (msg) msg.textContent = d.status === 'queued' ? name + ' → ' + angle + '°' : (d.error || '');
+  })
+  .catch(e => {
+    if (e.name === 'AbortError') return;  // expected — newer request replaced this one
+    if (msg) msg.textContent = '⚠️ error';
+  });
+}
+
+// legacy alias used by gesture-pad applyX
+function servoSend(name,angle){servoSlider(name,angle);}
+
+// Sequential gesture helper — runs multi-step servo commands with 400ms gap
+async function runGesture(commands){
+  for(const cmd of commands){
+    await fetch('/api/servo/move',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({servo:cmd[0],angle:cmd[1],smooth:true})});
+    await new Promise(r=>setTimeout(r,400));
+  }
+}
+
+function relaxAll(){
+  fetch('/api/servo/relax',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({servo:'all'})})
+  .then(r=>r.json()).then(()=>{
+    const msg=document.getElementById('servo-msg');
+    if(msg)msg.textContent='✅ All servos relaxed';
+    const gst=document.getElementById('gest-status');
+    if(gst)gst.textContent='✅ All servos relaxed';
+    setTimeout(()=>{
+      if(msg)msg.textContent='';
+      if(gst)gst.textContent='';
+    },2000);
+  }).catch(()=>{});
+}
+
+// Poll servo status — sync UI sliders with actual backend position
+function pollServoStatus(){
+  fetch('/api/servo/status').then(r=>r.json()).then(d=>{
+    if(d.error) return;
+    Object.entries(d).forEach(([name,info])=>{
+      ['servo-'+name,'servo2-'+name].forEach(id=>{
+        const sl=document.getElementById(id);
+        if(sl&&info.current_angle!=null) sl.value=info.current_angle;
+      });
+      const vl=document.getElementById('servo-val-'+name);
+      if(vl&&info.current_angle!=null) vl.textContent=info.current_angle+'°';
+    });
+  }).catch(()=>{});
+}
+// Auto-sync servo positions every 3s (keeps UI in sync after gesture/AI moves)
+setInterval(pollServoStatus, 3000);
+
+/* ═══════ GESTURE PAD (neck touch/drag) ═══════ */
+(function(){
+  const pad=document.getElementById('gesture-pad');
+  const dot=document.getElementById('gpad-dot');
+  const valLbl=document.getElementById('gpad-neck-val');
+  if(!pad||!dot) return;
+
+  let dragging=false;
+  let padW=pad.clientWidth||300;
+
+  // Neck range: left (130°) → right (50°), horizontal only
+  const NECK_MIN=50, NECK_MAX=130;
+
+  function applyX(clientX){
+    const rect=pad.getBoundingClientRect();
+    padW=rect.width;
+    let relX=Math.max(0,Math.min(padW,clientX-rect.left));
+    // Map relX [0,padW] → angle [NECK_MAX, NECK_MIN] (left side = higher angle)
+    const angle=Math.round(NECK_MAX - (relX/padW)*(NECK_MAX-NECK_MIN));
+    const pct=(relX/padW)*100;
+    dot.style.left=pct+'%';
+    dot.style.top='50%';
+    if(valLbl) valLbl.textContent=angle+'°';
+    // Update slider
+    const sl=document.getElementById('servo-neck');
+    if(sl){sl.value=angle;document.getElementById('servo-val-neck').textContent=angle+'°';}
+    servoSend('neck',angle);
+  }
+
+  pad.addEventListener('mousedown',e=>{dragging=true;applyX(e.clientX);});
+  window.addEventListener('mousemove',e=>{if(dragging)applyX(e.clientX);});
+  window.addEventListener('mouseup',()=>{dragging=false;});
+
+  pad.addEventListener('touchstart',e=>{e.preventDefault();dragging=true;applyX(e.touches[0].clientX);},{passive:false});
+  window.addEventListener('touchmove',e=>{if(dragging&&e.touches[0])applyX(e.touches[0].clientX);},{passive:true});
+  window.addEventListener('touchend',()=>{dragging=false;});
+})();
 
 /* ═══════ VISITOR MANAGEMENT ═══════ */
 let vtPoll=null;
@@ -1714,7 +1624,7 @@ function pollSensors(){
   fetch('/api/sensors').then(r=>r.json()).then(d=>{
     if(d.error)return;
     _sensorCache=d;
-    const t=d.temperature_c,h=d.humidity_percent,dist=d.distance_cm,alcohol=d.alcohol_detected,smoke=d.smoke_detected;
+    const t=d.temperature_c,h=d.humidity_percent,dist=d.distance_cm!=null?d.distance_cm:d.distance_cm_filtered,alcohol=d.alcohol_detected,smoke=d.smoke_detected;
     const mq3On=!(d.sensor_status&&d.sensor_status.mq3===false);
     const mq2On=!(d.sensor_status&&d.sensor_status.mq2===false);
     _sc('s-temp',t!=null?t.toFixed(1)+'°C':'--',t!=null&&t>40?'alert':'');
@@ -1751,15 +1661,13 @@ setInterval(pollSensors,2000);pollSensors();
 setInterval(pollInteractionStatus,5000);pollInteractionStatus();
 initSpeech();
 loadModels();
-// Retry servo/motor config a few times during startup
+// Retry motor config a few times during startup
 let _initRetries=0;
 const _initTimer=setInterval(()=>{
   _initRetries++;
-  loadServoConfig();
   if(_initRetries>=3){clearInterval(_initTimer);loadMotorConfig();}
 },2000);
 // Periodic sync for calibration changes
-setInterval(loadServoConfig, 30000);
 setInterval(loadModels, 60000);
 </script>
 </body>
@@ -2047,83 +1955,275 @@ def api_cam_url():
 
 @app.route('/api/gesture', methods=['POST'])
 def api_gesture():
-  data = request.get_json(force=True, silent=True) or {}
-  name_raw = (data.get('name') or '').strip().lower()
-  if not name_raw:
-    return jsonify({"error": "no gesture name"}), 400
+    data = request.get_json(force=True, silent=True) or {}
+    name = (data.get('name') or '').strip().lower()
+    if not name:
+        return jsonify({"error": "no gesture name"}), 400
 
-  try:
-    from core.body_language import body_language_engine
-    from tools.robot_tools import _resolve_gesture
-
-    gesture_aliases = {
-      "wave": "greeting_wave",
-      "wave_right": "wave_right",
-      "wave_left": "wave_left",
-      "nod_yes": "nod",
-      "nod_no": "shake_head",
-      "raise_both": "raise_both_hands",
-      "raise_hand": "raise_hand",
-      "raise_right_hand": "raise_right",
-      "right_arm": "raise_right",
-      "raise_left_hand": "raise_left",
-      "left_arm": "raise_left",
-      "thinking": "think",
-      "center_all": "reset_position",
-      "center": "reset_position",
-      "reset": "reset_position",
-      "look": "look_around",
-      "bow": "bow_deep",
-      "hello": "greeting_wave",
-      "hi": "greeting_wave",
-      "happy": "happy",
-      "sad": "sad",
+    # Gesture → servo presets (always direct, no AI detour)
+    _SERVO_PRESETS = {
+        "center_all":  [("neck", 90), ("arm_l", 120), ("arm_r", 91)],
+        "raise_both":  [("arm_l", 100), ("arm_r", 120)],
+        "salute":      [("arm_r", 60)],
+        "wave":        [("arm_r", 120), ("arm_r", 60), ("arm_r", 120), ("arm_r", 60), ("arm_r", 91)],
+        "namaste":     [("arm_l", 100), ("arm_r", 120)],
+        "bow":         [("neck", 130), ("neck", 90)],
+        "nod_yes":     [("neck", 110), ("neck", 70), ("neck", 110), ("neck", 90)],
+        "nod_no":      [("neck", 130), ("neck", 50), ("neck", 130), ("neck", 90)],
+        "look_around": [("neck", 130), ("neck", 50), ("neck", 90)],
+        "excited":     [("arm_l", 100), ("arm_r", 120), ("arm_l", 120), ("arm_r", 91), ("arm_l", 100), ("arm_r", 120), ("arm_l", 120), ("arm_r", 91)],
+        "thinking":    [("neck", 70), ("arm_r", 60)],
+        "alert":       [("neck", 90), ("arm_l", 100), ("arm_r", 120)],
     }
-    name = gesture_aliases.get(name_raw, name_raw)
-    resolved = _resolve_gesture(name) or name
 
-    gesture_messages = {
-      'wave_right': 'Hello there!',
-      'wave_left': 'Hey!',
-      'namaste': 'Namaste!',
-      'namaste_sync': 'Namaste, Sir!',
-      'salute': 'Salute!',
-      'raise_right': 'Right arm up!',
-      'raise_left': 'Left arm up!',
-      'raise_both_hands': 'Both hands up!',
-      'raise_both_sync': 'Hands raised!',
-      'celebrate_sync': 'Let us celebrate!',
-      'nod': 'Yes, Sir!',
-      'shake_head': 'No, Sir.',
-      'think': 'Let me think about that...',
-      'greeting_wave': 'Welcome!',
-      'bow_deep': 'Bowing now.',
-      'reset_position': 'Back to center.',
-      'look_around': 'Looking around.',
-      'happy': 'Feeling good!',
-      'sad': 'A little low.',
-    }
-    msg = gesture_messages.get(resolved, resolved.replace('_', ' ').title())
+    steps = _SERVO_PRESETS.get(name)
+    if not steps:
+        return jsonify({"error": f"unknown gesture '{name}'", "available": list(_SERVO_PRESETS.keys())}), 400
 
+    def _run():
+        for sname, angle in steps:
+            _enqueue_servo(sname, angle, priority=2, smooth=True, source="Gesture")
+            _time.sleep(0.35)
+    threading.Thread(target=_run, daemon=True, name=f"gesture-{name}").start()
+    return jsonify({"ok": True, "name": name, "mode": "servo_direct"})
+
+
+# ── Servo API — Queue-based non-blocking worker ───────────────────────────
+def _sint(k, d):
+    try: return int(os.getenv(k, d))
+    except: return int(d)
+
+def _sbool(k, d='false'):
+    return os.getenv(k, d).strip().lower() in ('1', 'true', 'yes')
+
+# Servo config (read once at startup)
+_SERVO_DEFS = [
+    # (name,  env_suf, def_pin, def_min, def_max, def_center)
+    ("neck",  "NECK",  18, 40,  130, 90),
+    ("arm_l", "ARM_L", 25, 10,  160, 120),
+    ("arm_r", "ARM_R", 23, 10,  160, 91),
+]
+_SERVO_META: dict = {}   # name → {pin, min_angle, max_angle, center_angle, min_pulse, max_pulse, offset, reverse}
+_servo_objs: dict = {}   # name → Servo  (created once)
+_servos_ready = False
+_servo_init_lock = threading.Lock()
+
+import time as _time
+from queue import Queue, Empty, PriorityQueue
+
+# Queue-based command worker — single background thread owns all servo I/O
+_servo_queue = PriorityQueue(maxsize=50)
+_servo_current_angle: dict = {}  # name → last commanded angle (for /status)
+_servo_last_source: dict = {}    # name → last command source (debug)
+
+def _enqueue_servo(name, angle, priority=1, smooth=True, source="API"):
     try:
-      from actuators.display import display
-      display.clear()
-      display.write_text(msg[:16], row=0, col=0)
-      display.write_text("Gesture Active", row=1, col=1)
-    except Exception:
-      pass
+        _servo_queue.put_nowait((priority, _time.time(), name, angle, smooth, source))
+    except Exception as e:
+        _log(f"[SERVO-Q] Full/error ({source} {name}→{angle}°): {e}\n", "warning")
 
-    if resolved == 'reset_position':
-      body_language_engine.center_all()
-    elif resolved in body_language_engine.parallel_gestures or resolved in body_language_engine.gestures:
-      body_language_engine.perform_parallel_gesture(resolved, blocking=False)
-    else:
-      return jsonify({"error": f"unknown gesture: {name_raw}"}), 404
+def _servo_worker():
+    """Single background thread: dequeues with priority and moves servo.
 
-    _log(f"Jarvis {msg} [Gesture: {resolved}]\n", "jarvis")
-    return jsonify({"ok": True, "gesture": resolved, "message": msg})
-  except Exception as e:
-    return jsonify({"error": str(e)}), 500
+    ALL servo I/O happens here — no other thread touches PWM.
+    smooth_move runs BLOCKING (always synchronous) so one move finishes
+    before the next.  Auto-detach is managed here to prevent timer races.
+
+    Priority: 1=UI slider, 2=Gesture, 3=AI.  Lower value = higher priority.
+    Commands older than 2s are dropped as stale.
+    Deadband filter prevents jitter from small angle changes.
+    """
+    _last_move_time = 0
+    _detached = True
+    _detach_ms = _sint("SERVO_AUTO_DETACH_MS", 400)
+    _deadband = _sint("SERVO_DEADBAND_DEG", 5)
+    _stale_ms = 2.0
+    _cmd_count = 0
+    _drop_count = 0
+
+    while True:
+        try:
+            item = _servo_queue.get(timeout=0.05)
+        except Empty:
+            # Auto detach after idle period
+            if not _detached and _last_move_time > 0:
+                elapsed = (_time.time() - _last_move_time) * 1000
+                if elapsed > _detach_ms:
+                    try:
+                        for sname, s in _ensure_servos().items():
+                            s.detach()
+                            _servo_current_angle[sname] = s.current_angle
+                    except Exception:
+                        pass
+                    _detached = True
+            continue
+
+        try:
+            priority, ts, name, angle, smooth, source = item
+            _cmd_count += 1
+
+            # Drop stale commands (older than 2 seconds)
+            age = _time.time() - ts
+            if age > _stale_ms:
+                _drop_count += 1
+                _log(f"[SERVO-Q] Dropped stale cmd #{_cmd_count} ({source} {name}→{angle}° age={age:.1f}s)\n", "debug")
+                continue
+
+            servos = _ensure_servos()
+            if name not in servos:
+                _log(f"[SERVO-Q] Unknown servo '{name}' from {source}\n", "warning")
+                continue
+            servo = servos[name]
+            meta = _SERVO_META[name]
+            angle = max(meta["min_angle"], min(meta["max_angle"], angle))
+
+            # Deadband — skip if barely moved (unless gesture/preset which needs force)
+            current = _servo_current_angle.get(name)
+            if current is not None and abs(current - angle) < _deadband and priority <= 1:
+                continue
+
+            # Conflict detection (debug)
+            prev_source = _servo_last_source.get(name, "")
+            if prev_source and prev_source != source:
+                _log(f"[SERVO-Q] Source switch: {name} {prev_source}→{source} (angle={angle}°)\n", "debug")
+            _servo_last_source[name] = source
+
+            _servo_current_angle[name] = angle
+            _detached = False
+
+            if smooth:
+                servo.smooth_move(angle, step=4, delay=0.015, blocking=True)
+            else:
+                servo.set_angle(angle, force=(priority >= 2), auto_detach=False)
+
+            # Sync back actual angle from servo (in case it was clamped differently)
+            if servo.current_angle is not None:
+                _servo_current_angle[name] = servo.current_angle
+
+            _last_move_time = _time.time()
+        except Exception as e:
+            _log(f"[SERVO-Q] Worker error: {e}\n", "warning")
+        finally:
+            _servo_queue.task_done()
+
+threading.Thread(target=_servo_worker, daemon=True, name="servo-worker").start()
+
+
+def _ensure_servos() -> dict:
+    """Lazy-init Servo objects once; reuse shared pigpio connection."""
+    global _servo_objs, _servos_ready
+    if _servos_ready:
+        return _servo_objs
+    with _servo_init_lock:
+        if _servos_ready:
+            return _servo_objs
+        from actuators.servo import Servo
+        for name, suf, def_pin, def_min, def_max, def_center in _SERVO_DEFS:
+            pin       = _sint(f"SERVO_PIN_{suf}",       def_pin)
+            min_pulse = _sint(f"SERVO_MIN_PULSE_{suf}",  500)
+            max_pulse = _sint(f"SERVO_MAX_PULSE_{suf}",  2500)
+            min_angle = _sint(f"SERVO_MIN_ANGLE_{suf}",  def_min)
+            max_angle = _sint(f"SERVO_MAX_ANGLE_{suf}",  def_max)
+            center    = _sint(f"SERVO_CENTER_{suf}",     def_center)
+            offset    = _sint(f"SERVO_OFFSET_{suf}",     0)
+            reverse   = _sbool(f"SERVO_REVERSE_{suf}",  'false')
+            s = Servo(pin=pin, min_pulse=min_pulse, max_pulse=max_pulse,
+                      angle_offset=offset, min_angle=min_angle, max_angle=max_angle,
+                      reverse=reverse)
+            if s.pi is not None:
+                s.current_angle = center
+            _servo_objs[name] = s
+            _SERVO_META[name] = {
+                "name": name, "pin": pin,
+                "min_angle": min_angle, "max_angle": max_angle,
+                "center_angle": center,
+            }
+            _servo_current_angle[name] = center
+        _servos_ready = True
+    return _servo_objs
+
+
+@app.route('/api/servo/status')
+def api_servo_status():
+    try:
+        servos = _ensure_servos()
+        out = {}
+        for name, servo in servos.items():
+            meta = _SERVO_META[name]
+            cur = _servo_current_angle.get(name, meta["center_angle"])
+            out[name] = {
+                **meta,
+                "available":     servo.pi is not None and getattr(servo.pi, 'connected', False),
+                "current_angle": int(cur),
+            }
+        return jsonify(out)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route('/api/servo/debug')
+def api_servo_debug():
+    """Debug endpoint — shows internal servo state, queue depth, last sources."""
+    try:
+        servos = _ensure_servos()
+        out = {
+            "queue_size": _servo_queue.qsize(),
+            "queue_maxsize": _servo_queue.maxsize,
+            "servos": {}
+        }
+        for name, servo in servos.items():
+            meta = _SERVO_META[name]
+            out["servos"][name] = {
+                "tracked_angle": _servo_current_angle.get(name),
+                "servo_angle": servo.current_angle,
+                "last_source": _servo_last_source.get(name, "none"),
+                "pin": meta["pin"],
+                "connected": servo.pi is not None and getattr(servo.pi, 'connected', False),
+            }
+        return jsonify(out)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route('/api/servo/move', methods=['POST'])
+def api_servo_move():
+    """Enqueue a servo move command — returns immediately (non-blocking)."""
+    data = request.get_json(force=True, silent=True) or {}
+    name  = (data.get('servo') or '').strip()
+    angle = data.get('angle')
+    if not name:
+        return jsonify({"error": "missing servo"}), 400
+    try:
+        angle = int(angle)
+    except (TypeError, ValueError):
+        return jsonify({"error": "angle must be integer"}), 400
+
+    valid_names = {d[0] for d in _SERVO_DEFS}
+    if name not in valid_names:
+        return jsonify({"error": f"unknown servo '{name}'"}), 400
+
+    smooth = bool(data.get("smooth", False))
+    _enqueue_servo(name, angle, priority=1, smooth=smooth, source="WebUI")
+    return jsonify({"ok": True, "status": "queued", "servo": name, "angle": angle})
+
+
+@app.route('/api/servo/relax', methods=['POST'])
+def api_servo_relax():
+    data  = request.get_json(force=True, silent=True) or {}
+    which = (data.get('servo') or 'all').strip().lower()
+    try:
+        servos = _ensure_servos()
+        if which == 'all':
+            targets = list(servos.keys())
+        elif which in servos:
+            targets = [which]
+        else:
+            return jsonify({"error": f"unknown servo '{which}'"}), 400
+        for tname in targets:
+            servos[tname].detach()
+        return jsonify({"ok": True, "relaxed": targets})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 
 # ─── Remote Control routes ──────────────────────────────────────────────────
@@ -2244,288 +2344,6 @@ def _env_flag(name: str, default: str = 'false') -> bool:
   return os.getenv(name, default).lower() in ('true', '1', 'yes', 'on')
 
 
-def _arm_l_guard_limits() -> tuple[bool, int, int]:
-  enabled = _env_flag('SERVO_ARM_L_RUNAWAY_GUARD', 'true')
-  safe_min = int(os.getenv('SERVO_ARM_L_SAFE_MIN', '85'))
-  safe_max = int(os.getenv('SERVO_ARM_L_SAFE_MAX', '125'))
-  if safe_min > safe_max:
-    safe_min, safe_max = safe_max, safe_min
-  return enabled, safe_min, safe_max
-
-
-def _apply_arm_l_guard(servo_name: str, angle: int) -> int:
-  enabled, safe_min, safe_max = _arm_l_guard_limits()
-  if not enabled or servo_name != 'arm_l':
-    return angle
-  return max(safe_min, min(safe_max, angle))
-
-
-def _stabilize_neck_command(angle: int) -> tuple[int, bool]:
-  """Stabilize neck commands to reduce slider-induced oscillation."""
-  if not _env_flag('SERVO_NECK_STABILIZER', 'true'):
-    return angle, False
-
-  deadband = max(0, int(os.getenv('SERVO_NECK_DEADBAND_DEG', '2')))
-  min_interval_s = max(0.0, float(os.getenv('SERVO_NECK_MIN_INTERVAL_MS', '120')) / 1000.0)
-  now = time.time()
-
-  with _servo_cmd_state_lock:
-    state = _servo_last_cmd.setdefault('neck', {"angle": None, "at": 0.0})
-    prev_angle = state.get('angle')
-    prev_at = float(state.get('at', 0.0))
-
-    if prev_angle is not None and abs(int(angle) - int(prev_angle)) <= deadband and (now - prev_at) < min_interval_s:
-      return int(prev_angle), True
-
-    state['angle'] = int(angle)
-    state['at'] = now
-
-  return int(angle), False
-
-
-@app.route('/api/servo', methods=['POST'])
-def api_servo():
-  global _manual_override_until
-  data = request.get_json(force=True, silent=True) or {}
-  servo_name = (data.get('servo') or 'neck').strip().lower()
-  servo_hold_s = max(0.12, float(os.getenv('SERVO_COMMAND_HOLD_MS', '450')) / 1000.0)
-  auto_detach = _env_flag('SERVO_AUTO_DETACH', 'true')
-  if 'detach' in data:
-    auto_detach = bool(data.get('detach'))
-  try:
-    requested_angle = int(float(data.get('angle', 90)))
-  except (TypeError, ValueError):
-    requested_angle = 90
-
-  angle = requested_angle
-  try:
-    from actuators.multi_servo_controller import multi_servo_controller
-
-    servo = multi_servo_controller.get_servo(servo_name)
-    lock = multi_servo_controller.get_lock(servo_name)
-    if servo is None:
-      return jsonify({"error": f"unknown servo: {servo_name}"}), 404
-
-    angle = max(getattr(servo, 'min_angle', 0), min(getattr(servo, 'max_angle', 180), angle))
-
-    # Treat slider control as manual priority so autonomous loops don't fight the neck.
-    _manual_override_until = max(_manual_override_until, time.time() + 1.2)
-
-    if servo_name == 'neck':
-      angle, skipped = _stabilize_neck_command(int(angle))
-      if skipped:
-        return jsonify({"ok": True, "servo": servo_name, "angle": angle, "requested_angle": requested_angle, "stabilized": True, "skipped": True})
-
-    # Arm-L runaway guard: keep commands around neutral and release PWM quickly.
-    arm_l_guard_enabled = _arm_l_guard_limits()[0]
-    angle = _apply_arm_l_guard(servo_name, angle)
-    if servo_name == 'arm_l' and arm_l_guard_enabled:
-      auto_detach = True
-      servo_hold_s = min(servo_hold_s, 0.16)
-
-    if lock and not lock.acquire(blocking=False):
-      return jsonify({"ok": False, "busy": True, "servo": servo_name}), 429
-    try:
-      servo.set_angle(angle)
-      import time as _time
-
-      _time.sleep(servo_hold_s)
-      if auto_detach:
-        servo.detach()  # release PWM so servo does not hold/vibrate
-    finally:
-      if lock:
-        lock.release()
-
-    return jsonify({"ok": True, "servo": servo_name, "angle": angle, "requested_angle": requested_angle})
-  except Exception as e:
-    return jsonify({"error": str(e)}), 500
-
-
-@app.route('/api/servo_detach', methods=['POST'])
-def api_servo_detach():
-  data = request.get_json(force=True, silent=True) or {}
-  servo_name = (data.get('servo') or 'all').strip().lower()
-  try:
-    from actuators.multi_servo_controller import multi_servo_controller
-
-    if servo_name == 'all':
-      multi_servo_controller.detach_all()
-      return jsonify({"ok": True, "servo": "all", "detached": True})
-
-    servo = multi_servo_controller.get_servo(servo_name)
-    if servo is None:
-      return jsonify({"error": f"unknown servo: {servo_name}"}), 404
-
-    multi_servo_controller.detach(servo_name)
-    return jsonify({"ok": True, "servo": servo_name, "detached": True})
-  except Exception as e:
-    return jsonify({"error": str(e)}), 500
-
-@app.route('/api/servo_config')
-def api_servo_config():
-    """Expose runtime servo limits/reverse/current angle so UI sliders match real hardware config."""
-    try:
-        from actuators.multi_servo_controller import multi_servo_controller
-        out = {}
-        for name in ('neck', 'arm_l', 'arm_r'):
-            s = multi_servo_controller.get_servo(name)
-            if s is None:
-                continue
-            config = getattr(multi_servo_controller, 'servo_configs', {}).get(name, {})
-            default_center = int(
-                config.get(
-                    'center_angle',
-                    round((getattr(s, 'min_angle', 0) + getattr(s, 'max_angle', 180)) / 2),
-                )
-            )
-            center_env_key = f"SERVO_CENTER_{name.upper()}"
-            try:
-                center_angle = int(os.getenv(center_env_key, str(default_center)))
-            except Exception:
-                center_angle = default_center
-            center_angle = max(int(getattr(s, 'min_angle', 0)), min(int(getattr(s, 'max_angle', 180)), center_angle))
-            min_angle = int(getattr(s, 'min_angle', 0))
-            max_angle = int(getattr(s, 'max_angle', 180))
-
-            arm_l_guard, safe_min, safe_max = _arm_l_guard_limits()
-            if name == 'arm_l' and arm_l_guard:
-              min_angle = max(min_angle, safe_min)
-              max_angle = min(max_angle, safe_max)
-
-            current_angle = int(getattr(s, 'current_angle', center_angle) if getattr(s, 'current_angle', None) is not None else center_angle)
-            current_angle = max(min_angle, min(max_angle, current_angle))
-            default_mid = int(round((min_angle + center_angle) / 2))
-            mid_angle = int(config.get('mid_angle', default_mid))
-            mid_angle = max(min_angle, min(max_angle, mid_angle))
-            idle_angle = int(config.get('idle_angle', mid_angle))
-            idle_angle = max(min_angle, min(max_angle, idle_angle))
-            up_angle = int(config.get('up_angle', max_angle if bool(getattr(s, 'reverse', False)) else min_angle))
-            up_angle = max(min_angle, min(max_angle, up_angle))
-
-            out[name] = {
-                "min_angle": min_angle,
-                "max_angle": max_angle,
-                "reverse": bool(getattr(s, 'reverse', False)),
-                "current_angle": current_angle,
-                "center_angle": center_angle,
-                "mid_angle": mid_angle,
-                "idle_angle": idle_angle,
-              "up_angle": up_angle,
-            }
-        return jsonify({"ok": True, "servos": out})
-    except Exception as e:
-        return jsonify({"ok": False, "error": str(e)}), 500
-
-
-@app.route('/api/servo_reverse', methods=['POST'])
-def api_servo_reverse():
-    data = request.get_json(force=True, silent=True) or {}
-    servo_name = (data.get('servo') or '').strip().lower()
-    if not servo_name:
-        return jsonify({"error": "no servo name"}), 400
-    try:
-        from actuators.multi_servo_controller import multi_servo_controller
-        s = multi_servo_controller.get_servo(servo_name)
-        if s is None:
-            return jsonify({"error": f"unknown servo: {servo_name}"}), 404
-        s.reverse = not s.reverse
-        return jsonify({"ok": True, "servo": servo_name, "reverse": s.reverse})
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
-
-    def _jarvis_env_path() -> str:
-      return os.path.join(SCRIPT_DIR, '.env')
-
-
-    def _update_env_values(updates: dict[str, str]) -> None:
-      env_path = _jarvis_env_path()
-      try:
-        with open(env_path, 'r', encoding='utf-8') as f:
-          lines = f.readlines()
-      except FileNotFoundError:
-        lines = []
-
-      pending = dict(updates)
-      new_lines = []
-      for line in lines:
-        stripped = line.strip()
-        if not stripped or stripped.startswith('#') or '=' not in line:
-          new_lines.append(line)
-          continue
-        key = stripped.split('=', 1)[0]
-        if key in pending:
-          new_lines.append(f"{key}={pending.pop(key)}\n")
-        else:
-          new_lines.append(line)
-
-      for key, value in pending.items():
-        new_lines.append(f"{key}={value}\n")
-
-      with open(env_path, 'w', encoding='utf-8') as f:
-        f.writelines(new_lines)
-
-
-    @app.route('/api/servo_calibration', methods=['POST'])
-    def api_servo_calibration():
-      data = request.get_json(force=True, silent=True) or {}
-      servo_name = (data.get('servo') or '').strip().lower()
-      target = (data.get('target') or 'center').strip().lower()
-      persist_reverse = bool(data.get('persist_reverse', True))
-      try:
-        angle = int(float(data.get('angle', 90)))
-      except (TypeError, ValueError):
-        return jsonify({"error": "invalid angle"}), 400
-
-      if servo_name not in ('neck', 'arm_l', 'arm_r'):
-        return jsonify({"error": f"unknown servo: {servo_name}"}), 404
-
-      try:
-        from actuators.multi_servo_controller import multi_servo_controller
-
-        servo = multi_servo_controller.get_servo(servo_name)
-        if servo is None:
-          return jsonify({"error": f"servo unavailable: {servo_name}"}), 404
-        angle = max(int(getattr(servo, 'min_angle', 0)), min(int(getattr(servo, 'max_angle', 180)), angle))
-        angle = _apply_arm_l_guard(servo_name, angle)
-
-        env_updates = {}
-        cfg = multi_servo_controller.servo_configs.get(servo_name, {})
-        suffix = servo_name.upper()
-
-        if servo_name == 'neck':
-          if target != 'center':
-            return jsonify({"error": "neck only supports center save"}), 400
-          env_updates[f'SERVO_CENTER_{suffix}'] = str(angle)
-          cfg['center_angle'] = angle
-        else:
-          if target == 'center':
-            env_updates[f'SERVO_MID_ANGLE_{suffix}'] = str(angle)
-            env_updates[f'SERVO_IDLE_ANGLE_{suffix}'] = str(angle)
-            cfg['mid_angle'] = angle
-            cfg['idle_angle'] = angle
-          elif target == 'up':
-            env_updates[f'SERVO_UP_ANGLE_{suffix}'] = str(angle)
-            cfg['up_angle'] = angle
-          elif target == 'down':
-            env_updates[f'SERVO_CENTER_{suffix}'] = str(angle)
-            cfg['center_angle'] = angle
-          else:
-            return jsonify({"error": f"unsupported target: {target}"}), 400
-
-        if persist_reverse:
-          env_updates[f'SERVO_REVERSE_{suffix}'] = 'true' if bool(getattr(servo, 'reverse', False)) else 'false'
-          cfg['reverse'] = bool(getattr(servo, 'reverse', False))
-
-        _update_env_values(env_updates)
-        for key, value in env_updates.items():
-          os.environ[key] = value
-
-        return jsonify({"ok": True, "servo": servo_name, "target": target, "angle": angle, "updated": env_updates})
-      except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
-
 # ─── Visitor API Routes ─────────────────────────────────────────────────────
 
 @app.route('/api/visitor/data')
@@ -2600,71 +2418,9 @@ def _init_jarvis():
     global last_scan_result, face_tracker, person_follower, llm_manager
 
     try:
-        from actuators.multi_servo_controller import multi_servo_controller
-        from navigation.scanner import perform_scan, human_readable_summary
-        from navigation.face_tracker import get_face_tracker
-        from navigation.person_follower import get_person_follower
-
-        # Ensure runtime reverse flags always match .env calibration values.
-        def _env_bool(key: str, default: bool = False) -> bool:
-            v = os.getenv(key, str(default)).strip().lower()
-            return v in ("1", "true", "yes", "on")
-
-        for _name, _env_key in (("neck", "SERVO_REVERSE_NECK"), ("arm_l", "SERVO_REVERSE_ARM_L"), ("arm_r", "SERVO_REVERSE_ARM_R")):
-            _servo = multi_servo_controller.get_servo(_name)
-            if _servo is None:
-                continue
-            _servo.reverse = _env_bool(_env_key, getattr(_servo, "reverse", False))
 
         # --- Local tool definitions (same as main.py but self-contained) ---
 
-        @tool
-        def scan_environment(_: str = "") -> str:
-            """Scan the room by moving the neck servo and using ultrasonic sensor."""
-            global last_scan_result
-            neck_servo = multi_servo_controller.get_servo('neck')
-            if not neck_servo:
-                return "Neck servo not available."
-            if not sensor_manager:
-                return "Ultrasonic sensor not initialized."
-            lock = multi_servo_controller.get_lock('neck')
-            if not lock.acquire(blocking=False):
-                return "Neck servo busy."
-            try:
-                scan = perform_scan(neck_servo, sensor_manager)
-                last_scan_result = scan
-                return human_readable_summary(scan)
-            except Exception as e:
-                return f"Scan failed: {e}"
-            finally:
-                lock.release()
-
-        @tool
-        def scan_environment_custom(params: str) -> str:
-            """Custom scan: start_angle,end_angle,step (e.g. '40,140,20')."""
-            global last_scan_result
-            neck_servo = multi_servo_controller.get_servo('neck')
-            if not neck_servo:
-                return "Neck servo not available."
-            if not sensor_manager:
-                return "Ultrasonic sensor not initialized."
-            lock = multi_servo_controller.get_lock('neck')
-            if not lock.acquire(blocking=False):
-                return "Neck servo busy."
-            try:
-                parts = [int(p.strip()) for p in params.split(',') if p.strip()]
-                if len(parts) != 3:
-                    return "Format: start,end,step (e.g. 40,140,20)"
-                s, e, st = parts
-                scan = perform_scan(neck_servo, sensor_manager, start_angle=s, end_angle=e, step=st)
-                last_scan_result = scan
-                return human_readable_summary(scan)
-            except ValueError:
-                return "Invalid numbers."
-            except Exception as e:
-                return f"Scan failed: {e}"
-            finally:
-                lock.release()
 
         @tool
         def get_last_scan(_: str = "") -> str:
@@ -2682,7 +2438,7 @@ def _init_jarvis():
             """Start face tracking mode."""
             global face_tracker
             if face_tracker is None:
-                face_tracker = get_face_tracker(multi_servo_controller)
+                face_tracker = get_face_tracker(None)
             if face_tracker.is_tracking():
                 return "Already tracking."
             if face_tracker.start_tracking():
@@ -2708,7 +2464,7 @@ def _init_jarvis():
                     motors = MotorController()
                 except Exception:
                     motors = None
-                person_follower = get_person_follower(motors, sensor_manager, multi_servo_controller)
+                person_follower = get_person_follower(motors, sensor_manager, None)
             if person_follower.is_following():
                 return "Already following."
             if person_follower.start_following():
@@ -2759,39 +2515,8 @@ def _init_jarvis():
                 return f"Failed: {e}"
 
         @tool
-        def set_servo_angle(servo_name: str, angle: int) -> str:
-            """Set a servo angle. neck: 30-140 (100=front, 30=right, 140=left). arm_l: 0-150 (150=down, 0=up). arm_r: 0-150 (150=down, 0=up)."""
-            try:
-                angle = int(angle)
-                if not (0 <= angle <= 180):
-                    return "Angle out of range."
-                multi_servo_controller.set_angle(servo_name, angle)
-                return f"Servo '{servo_name}' set to {angle}°."
-            except Exception as e:
-                return f"Error: {e}"
 
-        @tool
-        def calibrate_servo(servo_name: str) -> str:
-            """Run calibration sweep on a servo."""
-            servo = multi_servo_controller.get_servo(servo_name)
-            if not servo:
-                return f"Servo '{servo_name}' not found."
-            lock = multi_servo_controller.get_lock(servo_name)
-            if not lock.acquire(blocking=False):
-                return f"Servo '{servo_name}' busy."
-            try:
-                servo.center()
-                time.sleep(0.5)
-                servo.sweep(step=45, delay=0.4)
-                time.sleep(0.5)
-                servo.center()
-                return f"Calibration of '{servo_name}' complete."
-            except Exception as e:
-                return f"Calibration failed: {e}"
-            finally:
-                lock.release()
 
-        @tool
         def get_current_system_time(_: str = "") -> str:
             """Returns current date and time."""
             return time.strftime("%I:%M %p on %A, %B %d, %Y")
@@ -2960,9 +2685,9 @@ def _init_jarvis():
         def _companion_loop():
           """Central brain loop: event-based multi-sensor decisions with priority + state machine."""
           try:
-            from core.body_language import body_language_engine
+            pass
           except Exception:
-            body_language_engine = None
+            pass
 
           def _dedup_action(action_key: str, dedupe_s: float = 2.5) -> bool:
             now_local = time.time()
@@ -3203,12 +2928,6 @@ def _init_jarvis():
                 if (not companion_state.get("person_greeted")) and (now - float(companion_state.get("last_greeting_ts", 0.0))) > 10.0:
                   if _dedup_action("HUMAN_GREETING", dedupe_s=10.0):
                     _speak_async("Hello Sir, welcome.", priority="normal")
-                    auto_greeting_gesture = os.getenv("AUTO_GREETING_GESTURE", "false").lower() in ("true", "1", "yes", "on")
-                    if body_language_engine and auto_greeting_gesture:
-                      try:
-                        body_language_engine.perform_gesture("greeting_wave", blocking=False)
-                      except Exception:
-                        pass
                   companion_state["person_greeted"] = True
                   companion_state["last_greeting_ts"] = now
                 status = f"human near ({int(dist)}cm)"
@@ -3473,8 +3192,6 @@ def _init_jarvis():
         all_tools = [
             get_current_system_time, get_os_version, get_cpu_usage, get_ram_usage,
             search_web, get_ip_address, check_internet_connection,
-            scan_environment, scan_environment_custom, get_last_scan,
-            set_servo_angle, calibrate_servo,
             capture_image_and_describe, security_scan,
             list_files, read_file, write_file, delete_file,
             read_from_memory, write_to_memory, delete_from_memory,
@@ -3516,6 +3233,16 @@ def _init_jarvis():
         ]
         all_tools.extend(all_robot_tools)
         all_tools.extend(all_sensor_tools)
+
+        # --- Gesture Tools (voice/AI control) ---
+        try:
+            from tools.gesture_tools import GestureToolsFactory
+            gesture_tools_factory = GestureToolsFactory(_enqueue_servo)
+            all_gesture_tools = gesture_tools_factory.get_tools()
+            all_tools.extend(all_gesture_tools)
+            _log(f"{len(all_gesture_tools)} gesture tools created.\n", "info")
+        except Exception as e:
+            _log(f"Gesture tools init warning: {e}\n", "warning")
 
         # Deduplicate tools by name (Gemini rejects duplicate function declarations)
         seen_names = set()

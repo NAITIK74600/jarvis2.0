@@ -158,6 +158,12 @@ class MotorController:
 
     def _setup_gpio(self):
         """Sets up GPIO pins for motor control."""
+        # Suppress "channel already in use" warning that appears when the
+        # process restarts without a full GPIO.cleanup() (systemd restart, etc.)
+        GPIO.setwarnings(False)
+        # Ensure BCM mode — hardware_manager sets it at import but be explicit
+        if GPIO.getmode() is None:
+            GPIO.setmode(GPIO.BCM)
         pins = [self.L_EN, self.L_IN1, self.L_IN2, self.R_EN, self.R_IN1, self.R_IN2]
         GPIO.setup(pins, GPIO.OUT)
         

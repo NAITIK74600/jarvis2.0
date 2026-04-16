@@ -81,11 +81,12 @@ fi
 
 # Copy and customize service file
 cp "$SERVICE_FILE" "$TARGET_SERVICE"
-sed -i "s|^User=.*|User=$APP_USER|" "$TARGET_SERVICE"
+# Keep User=root for GPIO/pigpio access — only update paths
 sed -i "s|^WorkingDirectory=.*|WorkingDirectory=$SCRIPT_DIR|" "$TARGET_SERVICE"
 sed -i "s|^Environment=HOME=.*|Environment=HOME=$APP_HOME|" "$TARGET_SERVICE"
 sed -i "s|^Environment=PULSE_SERVER=.*|Environment=PULSE_SERVER=unix:/run/user/$APP_UID/pulse/native|" "$TARGET_SERVICE"
 sed -i "s|^Environment=PATH=.*|Environment=PATH=$SCRIPT_DIR/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin|" "$TARGET_SERVICE"
+sed -i "s|^EnvironmentFile=.*|EnvironmentFile=$SCRIPT_DIR/.env|" "$TARGET_SERVICE"
 sed -i "s|^ExecStart=.*|ExecStart=$SCRIPT_DIR/.venv/bin/python3 $SCRIPT_DIR/web_ui.py|" "$TARGET_SERVICE"
 systemctl daemon-reload
 echo "✅ Service file installed"

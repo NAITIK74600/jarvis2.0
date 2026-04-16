@@ -692,7 +692,7 @@ class OfflineResponder:
             "move", "forward", "backward", "left", "right", "stop", "turn",
             "gesture", "salute", "wave", "namaste", "dance", "celebrate",
             "sensor", "scan", "distance", "temperature", "humidity", "alcohol",
-            "follow", "bodyguard", "avoidance", "neck", "servo", "rotate",
+            "follow", "bodyguard", "avoidance",
             "companion mode", "smart auto", "explore",
         )
         is_action = any(k in text for k in action_keywords)
@@ -716,20 +716,6 @@ class OfflineResponder:
     # Helper methods for complex commands
     # ------------------------------------------------------------------
 
-    def _get_neck_targets(self) -> Dict[str, int]:
-        """Neck center/left/right mapping from env for quick remapping without code edits."""
-        def _read_int(key: str, default: int) -> int:
-            try:
-                value = int(os.getenv(key, str(default)))
-            except Exception:
-                value = default
-            return max(0, min(180, value))
-
-        return {
-            "center": _read_int("SERVO_CENTER_NECK", 100),
-            "left": _read_int("SERVO_LEFT_NECK", 140),
-            "right": _read_int("SERVO_RIGHT_NECK", 30),
-        }
 
     def _try_distance_move(self, text: str) -> Optional[str]:
         """Parse distance-based movement: '20cm aage', '50cm peeche', '1 meter forward'."""

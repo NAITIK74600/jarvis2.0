@@ -3,6 +3,10 @@ Greeting tools with visual feedback on display.
 Enhanced with thinking behavior for expo demonstration.
 """
 from __future__ import annotations
+
+# body_language removed
+has_gestures = False
+body_language_engine = None
 import time
 from typing import TYPE_CHECKING
 
@@ -26,14 +30,6 @@ except:
     has_display = False
     display = None
 
-# Import body language for gestures
-try:
-    from core.body_language import body_language_engine
-    has_gestures = True
-except:
-    has_gestures = False
-    body_language_engine = None
-
 
 @tool
 def greet_user(name: str = "Guest") -> str:
@@ -45,13 +41,7 @@ def greet_user(name: str = "Guest") -> str:
     result = []
     
     # Perform physical namaste gesture
-    if has_gestures and body_language_engine:
-        try:
-            body_language_engine.perform_gesture("namaste", blocking=False)
-            result.append("Physical namaste gesture")
-        except Exception as e:
-            result.append(f"Gesture unavailable: {e}")
-    
+
     if not has_display or not display:
         return f"Namaste {name}! Welcome, Sir. " + " ".join(result)
     
@@ -107,13 +97,7 @@ def welcome_gesture(_: str = "") -> str:
     result = []
     
     # Perform physical wave gesture
-    if has_gestures and body_language_engine:
-        try:
-            body_language_engine.perform_gesture("greeting_wave", blocking=False)
-            result.append("Physical wave")
-        except Exception as e:
-            result.append(f"Gesture unavailable: {e}")
-    
+
     if not has_display or display is None:
         return "Welcome! JARVIS is ready to assist you. " + " ".join(result)
     

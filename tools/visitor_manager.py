@@ -61,11 +61,6 @@ def _get_face_tracker():
     # Try direct import
     try:
         from navigation.face_tracker import get_face_tracker
-        from actuators.multi_servo_controller import get_multi_servo
-        servo = get_multi_servo()
-        neck_servo = servo.servos.get('neck') if servo else None
-        if neck_servo:
-            return get_face_tracker(neck_servo)
     except Exception:
         pass
     return None

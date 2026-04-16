@@ -7,7 +7,6 @@ os.environ['MQ3_ENABLED'] = 'true'  # Force enable MQ3
 os.environ['MQ3_DIGITAL_PIN'] = '26'
 
 from sensors.sensor_manager import SensorManager
-from actuators.multi_servo_controller import multi_servo_controller
 
 
 def _fmt_number(value, suffix="", digits=1):
@@ -38,8 +37,6 @@ print("=" * 60)
 
 # Initialize
 sensor_mgr = SensorManager()
-neck = multi_servo_controller.get_servo('neck')
-
 # Status
 print("\n✓ ENABLED SENSORS:")
 print(f"  1. PIR Motion      : GPIO 17")

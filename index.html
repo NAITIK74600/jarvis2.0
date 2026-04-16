@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jarvis Servo Control</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #000;
+      color: #0ff;
+      font-family: 'Courier New', Courier, monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 32px 16px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      letter-spacing: 4px;
+      text-shadow: 0 0 16px #0ff;
+      margin-bottom: 8px;
+    }
+
+    #sys-msg {
+      font-size: 0.75rem;
+      color: #0a8;
+      margin-bottom: 32px;
+      min-height: 1.2em;
+    }
+
+    .cards {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      justify-content: center;
+      width: 100%;
+      max-width: 960px;
+    }
+
+    .card {
+      background: #0a0a0a;
+      border: 1px solid #0ff3;
+      border-radius: 10px;
+      padding: 24px;
+      width: 280px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card h2 {
+      font-size: 1.1rem;
+      letter-spacing: 2px;
+      color: #0ff;
+      text-transform: uppercase;
+    }
+
+    .pin-label {
+      font-size: 0.7rem;
+      color: #0a8;
+    }
+
+    .angle-display {
+      font-size: 2.4rem;
+      font-weight: bold;
+      text-align: center;
+      color: #0ff;
+      text-shadow: 0 0 12px #0ff;
+    }
+
+    .range-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: #0a8;
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #0a8;
+      border-radius: 3px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #0ff;
+      box-shadow: 0 0 8px #0ff;
+      cursor: pointer;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    button {
+      background: transparent;
+      border: 1px solid #0ff6;
+      color: #0ff;
+      border-radius: 4px;
+      padding: 5px 10px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      font-family: inherit;
+      letter-spacing: 1px;
+      transition: background 0.15s, box-shadow 0.15s;
+    }
+
+    button:hover { background: #0ff1; box-shadow: 0 0 6px #0ff5; }
+    button:active { background: #0ff3; }
+    button.primary { border-color: #0ff; width: 100%; font-size: 0.85rem; padding: 10px; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .status-bar {
+      font-size: 0.7rem;
+      text-align: center;
+      min-height: 1.1em;
+    }
+    .status-ok  { color: #0f8; }
+    .status-err { color: #f40; }
+
+    footer {
+      margin-top: 40px;
+      font-size: 0.65rem;
+      color: #0a86;
+      letter-spacing: 2px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>JARVIS SERVO CONTROL</h1>
+<div id="sys-msg">Loading servo status...</div>
+
+<div class="cards" id="cards"></div>
+
+<footer>BUCK 5V &bull; PIGPIO PWM &bull; DETACH AFTER MOVE</footer>
+
+<script>
+'use strict';
+
+const API = '';   // same origin
+
+// ── build UI from /status ────────────────────────────────────────────────
+async function init() {
+  let status;
+  try {
+    const r = await fetch(`${API}/status`);
+    status = await r.json();
+  } catch (e) {
+    document.getElementById('sys-msg').textContent = 'Could not connect to Jarvis API.';
+    return;
+  }
+
+  document.getElementById('sys-msg').textContent =
+      `Servos online: ${Object.values(status).filter(s => s.available).map(s => s.name).join(', ')}`;
+
+  const container = document.getElementById('cards');
+
+  for (const [name, info] of Object.entries(status)) {
+    container.appendChild(buildCard(name, info));
+  }
+}
+
+function buildCard(name, info) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.id = `card-${name}`;
+
+  const title = document.createElement('h2');
+  title.textContent = name.replace('_', ' ');
+  card.appendChild(title);
+
+  const pinLabel = document.createElement('div');
+  pinLabel.className = 'pin-label';
+  pinLabel.textContent = `BCM ${info.pin}  |  safe: ${info.min_angle}° – ${info.max_angle}°`;
+  card.appendChild(pinLabel);
+
+  const angleDisp = document.createElement('div');
+  angleDisp.className = 'angle-display';
+  angleDisp.id = `angle-display-${name}`;
+  angleDisp.textContent = `${info.current_angle}°`;
+  card.appendChild(angleDisp);
+
+  const rangeLabels = document.createElement('div');
+  rangeLabels.className = 'range-labels';
+  rangeLabels.innerHTML = `<span>${info.min_angle}°</span><span>${info.max_angle}°</span>`;
+  card.appendChild(rangeLabels);
+
+  const slider = document.createElement('input');
+  slider.type = 'range';
+  slider.min = info.min_angle;
+  slider.max = info.max_angle;
+  slider.value = info.current_angle;
+  slider.id = `slider-${name}`;
+  slider.addEventListener('input', () => {
+    document.getElementById(`angle-display-${name}`).textContent = `${slider.value}°`;
+  });
+  card.appendChild(slider);
+
+  // preset buttons derived from the center angle
+  const presetRow = document.createElement('div');
+  presetRow.className = 'preset-row';
+  const presets = buildPresets(name, info);
+  for (const [label, angle] of presets) {
+    const btn = document.createElement('button');
+    btn.textContent = label;
+    btn.addEventListener('click', () => {
+      slider.value = angle;
+      document.getElementById(`angle-display-${name}`).textContent = `${angle}°`;
+      sendMove(name, angle, card);
+    });
+    presetRow.appendChild(btn);
+  }
+  card.appendChild(presetRow);
+
+  const moveBtn = document.createElement('button');
+  moveBtn.className = 'primary';
+  moveBtn.id = `btn-${name}`;
+  moveBtn.textContent = 'MOVE';
+  moveBtn.addEventListener('click', () => sendMove(name, parseInt(slider.value), card));
+  card.appendChild(moveBtn);
+
+  const statusBar = document.createElement('div');
+  statusBar.className = 'status-bar';
+  statusBar.id = `status-${name}`;
+  statusBar.textContent = info.available ? 'Ready' : 'UNAVAILABLE';
+  if (!info.available) statusBar.classList.add('status-err');
+  card.appendChild(statusBar);
+
+  if (!info.available) {
+    slider.disabled = true;
+    moveBtn.disabled = true;
+    presetRow.querySelectorAll('button').forEach(b => (b.disabled = true));
+  }
+
+  return card;
+}
+
+function buildPresets(name, info) {
+  const c = info.center_angle;
+  const lo = info.min_angle;
+  const hi = info.max_angle;
+  if (name === 'neck') {
+    return [['LEFT', hi], ['CENTER', c], ['RIGHT', lo]];
+  }
+  if (name === 'arm_l') {
+    return [['UP', lo], ['IDLE', c], ['DOWN', hi]];
+  }
+  if (name === 'arm_r') {
+    return [['UP', hi], ['IDLE', c], ['DOWN', lo]];
+  }
+  return [['MIN', lo], ['CENTER', c], ['MAX', hi]];
+}
+
+// ── API calls ────────────────────────────────────────────────────────────
+async function sendMove(servoName, angle, card) {
+  const btn = card.querySelector(`#btn-${servoName}`);
+  const statusEl = card.querySelector(`#status-${servoName}`);
+
+  btn.disabled = true;
+  statusEl.className = 'status-bar';
+  statusEl.textContent = 'Moving...';
+
+  try {
+    const r = await fetch(`${API}/move`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ servo: servoName, angle: angle }),
+    });
+    const data = await r.json();
+
+    if (r.ok) {
+      const actual = data.actual_angle ?? angle;
+      document.getElementById(`angle-display-${servoName}`).textContent = `${actual}°`;
+      document.getElementById(`slider-${servoName}`).value = actual;
+      statusEl.className = 'status-bar status-ok';
+      statusEl.textContent = `Moved to ${actual}°`;
+    } else {
+      statusEl.className = 'status-bar status-err';
+      statusEl.textContent = data.error ?? 'Error';
+    }
+  } catch (e) {
+    statusEl.className = 'status-bar status-err';
+    statusEl.textContent = 'Connection error';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+init();
+</script>
+</body>
+</html>

@@ -50,13 +50,6 @@ def _get_sensor_manager():
     return None
 
 
-def _get_body_language():
-    try:
-        from core.body_language import body_language_engine
-        return body_language_engine
-    except Exception:
-        return None
-
 
 def _get_motors():
     try:
@@ -65,13 +58,6 @@ def _get_motors():
     except Exception:
         return None
 
-
-def _get_servo_controller():
-    try:
-        from actuators.multi_servo_controller import multi_servo_controller
-        return multi_servo_controller
-    except Exception:
-        return None
 
 
 # Flag to prevent double-speak: set True when a tool speaks during execution,
@@ -114,39 +100,15 @@ def _lcd_show(line1: str, line2: str = "", face: str = None):
         print(f"[LCD] {e}")
 
 
-def _gesture(name: str, parallel=False, blocking=False):
-    bl = _get_body_language()
-    if not bl:
-        return
-    try:
-        if parallel and hasattr(bl, 'perform_parallel_gesture'):
-            bl.perform_parallel_gesture(name, blocking=blocking)
-        else:
-            bl.perform_gesture(name, blocking=blocking)
-    except Exception as e:
-        print(f"[GESTURE] {name} error: {e}")
-
 
 def _gesture_and_speak(gesture: str, text: str, parallel=False):
-    """Perform gesture and speak simultaneously."""
-    def do_gesture():
-        _gesture(gesture, parallel=parallel, blocking=True)
-
-    g_thread = threading.Thread(target=do_gesture, daemon=True)
-    g_thread.start()
+    """Speak the given text (gesture system removed)."""
     _speak(text, blocking=True)
-    g_thread.join(timeout=5.0)
 
 
 def _perform_stunt_show() -> None:
-    """Short stunt show: synced dance arms plus a quick chassis spin when motors are available."""
+    """Short stunt show: quick chassis spin when motors are available."""
     motors = _get_motors()
-
-    def _gesture_run():
-        _gesture("dance_sync", parallel=True, blocking=True)
-
-    gesture_thread = threading.Thread(target=_gesture_run, daemon=True)
-    gesture_thread.start()
 
     if motors:
         try:
@@ -156,8 +118,6 @@ def _perform_stunt_show() -> None:
             motors.stop()
         except Exception as e:
             print(f"[STUNT] motor stunt error: {e}")
-
-    gesture_thread.join(timeout=4.0)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -478,7 +438,6 @@ class ExpoShowcase:
         try:
             sensor_mgr = _get_sensor_manager()
             motors = _get_motors()
-            servo_ctrl = _get_servo_controller()
 
             print("\n" + "=" * 60)
             print("  JARVIS EXPO SHOWCASE DEMO")
@@ -539,29 +498,9 @@ class ExpoShowcase:
                 if self._check_stop(): return
                 time.sleep(0.3)
 
-            # ── Step 3: Head Scan ──
-            _lcd_show("NECK SCAN", "Looking around...")
-            _speak("I can rotate my head to scan the environment.", blocking=True)
-
-            if servo_ctrl and not self._check_stop():
-                for angle in [60, 100, 130, 100]:
-                    if self._check_stop(): break
-                    try:
-                        servo_ctrl.set_angle('neck', angle)
-                    except Exception:
-                        pass
-                    _lcd_show(f"Looking:{angle}deg", "Scanning...")
-                    time.sleep(0.4)
-                    try:
-                        servo_ctrl.detach('neck')
-                    except Exception:
-                        pass
-
-            if self._check_stop(): return
-
-            # ── Step 4: Gesture Display ──
+            # ── Step 3: Gesture Display ──
             _lcd_show("GESTURES", "Watch my arms!")
-            _speak("I have servo-controlled arms. Watch these gestures!", blocking=True)
+            _speak("Let me show you some capabilities!", blocking=True)
             time.sleep(0.3)
 
             _lcd_show("Namaste!", "Traditional greet")
@@ -681,7 +620,6 @@ class AIPetBehavior:
         self._stop_event = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self._last_idle_time = 0
-        self._last_neck_scan = 0
         self._last_mood_display = 0
         self._last_curious = 0
         self._last_temp_comment = 0
@@ -734,8 +672,6 @@ class AIPetBehavior:
                 _pir_ts = r.get('last_motion_timestamp')
                 motion_fresh = bool(_pir_ts and (now - float(_pir_ts)) < 2.0)
 
-                bl = _get_body_language()
-
                 # ── 1. Curious — object suddenly close (like a dog noticing)
                 if dist is not None:
                     d = float(dist)
@@ -751,7 +687,7 @@ class AIPetBehavior:
                             ).start()
                     self._prev_dist = d
 
-                # ── 2. Periodic neck scan — DISABLED (was causing repetitive servo movement)
+                # ── 2. Periodic neck scan — DISABLED
                 # Neck only moves on explicit user commands now.
 
                 # ── 3. Alcohol proactive alert (every 60s while detected)
@@ -821,7 +757,7 @@ class AIPetBehavior:
                         face, mood = "happy", "Listening..."
                     _lcd_show("JARVIS Pet", mood, face)
 
-                # ── 7. Periodic idle phrase (every 5 mins) — speak only, no servo
+                # ── 7. Periodic idle phrase (every 5 mins) — speak only
                 if now - self._last_idle_time > 300:
                     self._last_idle_time = now
                     phrase = random.choice(self.IDLE_PHRASES)
@@ -834,31 +770,6 @@ class AIPetBehavior:
 
             time.sleep(1.0)
 
-    def _do_neck_scan(self):
-        """Slowly scan left and right like a curious pet."""
-        bl = _get_body_language()
-        if bl and bl.is_gesturing:
-            return
-        sc = _get_servo_controller()
-        if not sc:
-            return
-        try:
-            lock = sc.get_lock('neck')
-            if lock and not lock.acquire(blocking=False):
-                return  # busy, skip
-            try:
-                _lcd_show("Scanning...", "Looking around", "thinking")
-                for angle in [65, 100, 125, 100]:
-                    if self._stop_event.is_set():
-                        break
-                    sc.get_servo('neck').set_angle(angle)
-                    time.sleep(0.4)
-                    sc.get_servo('neck').detach()
-            finally:
-                if lock:
-                    lock.release()
-        except Exception as e:
-            print(f"[PET] neck scan error: {e}")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1189,9 +1100,6 @@ class RoomExplorer:
     def _explore(self):
         motors = _get_motors()
         sm = _get_sensor_manager()
-        servo_ctrl = _get_servo_controller()
-        neck_servo = servo_ctrl.get_servo('neck') if servo_ctrl else None
-        neck_lock = servo_ctrl.get_lock('neck') if servo_ctrl else None
 
         _web_log("🔍 Room exploration shuru! Ghumta hoon aur dekhta hoon...", "info")
         _speak("Sir, room explore kar raha hoon. Ghumta hoon aur dekhta hoon!", blocking=False)
@@ -1204,37 +1112,6 @@ class RoomExplorer:
                 if self._stop_event.is_set():
                     break
 
-                # 1. Scan from current position
-                scan_summary = ""
-                if neck_servo and sm and neck_lock:
-                    best_angle = 100
-                    best_dist = 0
-                    blocked = []
-                    for angle in range(30, 145, 20):
-                        if self._stop_event.is_set():
-                            break
-                        if neck_lock.acquire(blocking=True, timeout=2):
-                            try:
-                                neck_servo.set_angle(angle)
-                                time.sleep(0.25)
-                                dist = sm.get_ultrasonic_distance()
-                                if dist and dist > best_dist:
-                                    best_dist = dist
-                                    best_angle = angle
-                                if dist and dist < 20:
-                                    blocked.append(angle)
-                            finally:
-                                neck_lock.release()
-
-                    # re-center
-                    if neck_lock.acquire(blocking=True, timeout=2):
-                        try:
-                            neck_servo.set_angle(100)
-                        finally:
-                            neck_lock.release()
-
-                    scan_summary = f"Step {step+1}: best={best_angle}° {best_dist:.0f}cm, blocked={len(blocked)}"
-                    _web_log(f"📍 {scan_summary}", "info")
 
                     # 2. Read sensors
                     readings = {}
@@ -1410,13 +1287,11 @@ _guest_mode = {"active": False, "guest_name": None}
 def guest_introduction(guest_info: str = "") -> str:
     """Introduce JARVIS to a guest/visitor/teacher/friend. Use: 'mere dost aaye hain', 'sir aa rahe hain', 'guest mode on', 'visitor introduction', 'mehman aaye hain'. Guest info optional: 'teacher', 'friend', 'parent'."""
     _guest_mode["active"] = True
-    bl = _get_body_language()
-
     guest_type = guest_info.strip().lower() if guest_info else "visitor"
 
     if 'teacher' in guest_type or 'sir' in guest_type or 'professor' in guest_type or 'mam' in guest_type:
         intro = ("Namaste! Main J.A.R.V.I.S. hoon — Naitik Sir ka AI assistant. "
-                 "Ye ek Raspberry Pi 4 based IoT robot hai jismein 6 sensors, 3 servos, LCD display, "
+                 "Ye ek Raspberry Pi 4 based IoT robot hai jismein 6 sensors, LCD display, "
                  "voice recognition aur AI vision hai. Naitik Sir ne poori coding aur hardware assembly "
                  "khud ki hai. Kuch dekhna chahenge? Main scan, dance, ya gesture kar sakta hoon!")
         _lcd_show("WELCOME SIR", "JARVIS Ready!", "happy")
@@ -1433,11 +1308,6 @@ def guest_introduction(guest_info: str = "") -> str:
                  "Aapka swagat hai! Kuch dekhna ya try karna ho toh bataiye!")
         _lcd_show("WELCOME!", "JARVIS Here!", "happy")
 
-    if bl:
-        try:
-            bl.perform_gesture('namaste', blocking=False)
-        except Exception:
-            pass
 
     _web_log(f"🎉 Guest mode ON ({guest_type})", "info")
     _speak(intro, blocking=False)
