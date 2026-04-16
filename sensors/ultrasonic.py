@@ -72,7 +72,12 @@ class Ultrasonic:
                 # Register callback for both edges — runs in C daemon with µs precision
                 self._cb = pi.callback(self.echo_pin, _pigpio_module.EITHER_EDGE, self._echo_callback)
                 time.sleep(0.05)
-                print(f"Ultrasonic: pigpio callback  TRIGGER=BCM{self.trigger_pin}, ECHO=BCM{self.echo_pin}")
+                # Quick test pulse at init to check hardware
+                test_result = self._single_pulse_pigpio()
+                if test_result is not None:
+                    print(f"Ultrasonic: pigpio callback  TRIGGER=BCM{self.trigger_pin}, ECHO=BCM{self.echo_pin} (init test: {test_result:.1f}cm)")
+                else:
+                    print(f"Ultrasonic: pigpio callback  TRIGGER=BCM{self.trigger_pin}, ECHO=BCM{self.echo_pin} (WARNING: no echo at init — check wiring/5V power)")
                 return
 
         # Fallback to RPi.GPIO

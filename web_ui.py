@@ -1,5 +1,5 @@
 """
-JARVIS Web UI — Lightweight Flask server accessible from phone/laptop.
+JARVIS Web UI â€” Lightweight Flask server accessible from phone/laptop.
 Run: sudo -E .venv/bin/python3 web_ui.py
 Open: http://<pi-ip>:5000  from any device on same WiFi.
 
@@ -16,7 +16,7 @@ from queue import Queue, Empty
 import subprocess
 import re
 
-# ─── Add project root to path ──────────────────────────────────────────────
+# â”€â”€â”€ Add project root to path â”€â”€
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPT_DIR)
 os.chdir(SCRIPT_DIR)
@@ -42,7 +42,7 @@ except ImportError:
         def tool(func):
             return func
 
-# ─── Globals ────────────────────────────────────────────────────────────────
+# â”€â”€â”€ Globals â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app = Flask(__name__)
 jarvis_core = None
 voice_engine = None
@@ -254,9 +254,9 @@ def _infer_structured_action_from_text(text: str):
     if name not in action_candidates:
       action_candidates.append(name)
 
-  if any(k in t for k in ("salute", "sailut", "सल्यूट", "सैल्यूट")):
+  if any(k in t for k in ("salute", "sailut", "à¤¸à¤²à¥à¤¯à¥‚à¤Ÿ", "à¤¸à¥ˆà¤²à¥à¤¯à¥‚à¤Ÿ")):
     add_action("salute")
-  if any(k in t for k in ("hands up", "raise hand", "raise both", "hath utha", "हाथ उठाओ")):
+  if any(k in t for k in ("hands up", "raise hand", "raise both", "hath utha", "à¤¹à¤¾à¤¥ à¤‰à¤ à¤¾à¤“")):
     add_action("hands_up")
   if any(k in t for k in ("move forward", "aage badho", "aage chalo", "forward", "aage")):
     add_action("move_forward")
@@ -272,7 +272,7 @@ def _infer_structured_action_from_text(text: str):
     add_action("smart_auto_on")
   if any(k in t for k in ("smart auto off", "stop companion mode", "companion mode off", "escort mode off")):
     add_action("smart_auto_off")
-  if any(k in t for k in ("temperature", "temp", "तापमान", "weather in room")):
+  if any(k in t for k in ("temperature", "temp", "à¤¤à¤¾à¤ªà¤®à¤¾à¤¨", "weather in room")):
     add_action("get_temperature")
   if any(k in t for k in ("detect person", "camera check", "run camera", "person detect", "koi aya", "someone came")):
     add_action("detect_person")
@@ -280,9 +280,9 @@ def _infer_structured_action_from_text(text: str):
     add_action("play_music")
   if any(k in t for k in ("stunt", "stunt karo", "stunt kro", "show stunt")):
     add_action("stunt_show")
-  if any(k in t for k in ("birthday", "wish birthday", "janamdin", "जन्मदिन")):
+  if any(k in t for k in ("birthday", "wish birthday", "janamdin", "à¤œà¤¨à¥à¤®à¤¦à¤¿à¤¨")):
     add_action("wish_birthday")
-  if any(k in t for k in ("obstacle", "distance", "ir", "front clear", "रास्ता")):
+  if any(k in t for k in ("obstacle", "distance", "ir", "front clear", "à¤°à¤¾à¤¸à¥à¤¤à¤¾")):
     add_action("detect_obstacle")
 
   if not action_candidates:
@@ -317,7 +317,7 @@ def _infer_structured_action_from_text(text: str):
   return root
 
 
-# ─── HTML UI (single page, works on phone) ─────────────────────────────────
+# â”€â”€â”€ HTML UI (single page, works on phone) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 HTML_PAGE = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -638,7 +638,7 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
       <!-- Neck -->
       <div class="servo-row">
         <label>Neck<span id="servo-val-neck">90°</span></label>
-        <input type="range" id="servo-neck" min="40" max="130" value="90" step="2"
+        <input type="range" id="servo-neck" min="50" max="130" value="90" step="2"
                oninput="servoSlider('neck',this.value)">
         <div class="servo-presets">
           <button onclick="servoPreset('neck',130)">◀ Left</button>
@@ -650,7 +650,7 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
       <!-- Arm L -->
       <div class="servo-row">
         <label>Arm Left<span id="servo-val-arm_l">120°</span></label>
-        <input type="range" id="servo-arm_l" min="10" max="160" value="120" step="3"
+        <input type="range" id="servo-arm_l" min="20" max="150" value="120" step="3"
                oninput="servoSlider('arm_l',this.value)">
         <div class="servo-presets">
           <button onclick="servoPreset('arm_l',100)">▲ Up</button>
@@ -662,7 +662,7 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
       <!-- Arm R -->
       <div class="servo-row">
         <label>Arm Right<span id="servo-val-arm_r">91°</span></label>
-        <input type="range" id="servo-arm_r" min="10" max="160" value="91" step="3"
+        <input type="range" id="servo-arm_r" min="40" max="160" value="91" step="3"
                oninput="servoSlider('arm_r',this.value)">
         <div class="servo-presets">
           <button onclick="servoPreset('arm_r',120)">▲ Up</button>
@@ -679,6 +679,9 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
         <button class="qbtn" style="font-size:10px;padding:4px 8px" onclick="gesture('wave')">👋 Wave</button>
       </div>
       <div id="servo-msg" style="font-size:10px;color:var(--text2);text-align:center;min-height:14px"></div>
+      <div style="text-align:center;margin-top:4px;">
+        <a href="/servo_diag" target="_blank" style="font-size:10px;color:var(--accent);text-decoration:none;border:1px solid var(--accent);border-radius:4px;padding:3px 8px;display:inline-block;">&#128295; Servo Diagnostic</a>
+      </div>
     </div>
 
     <hr style="border-color:var(--border);width:260px;margin:4px 0">
@@ -765,7 +768,7 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
           <div style="font-size:10px;color:var(--text2)">Left Arm</div>
           <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_l',100)">▲ Up</button>
           <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_l',120)">● Idle</button>
-          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_l',150)">▼ Down</button>
+          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_l',140)">▼ Down</button>
         </div>
         <div style="display:flex;flex-direction:column;gap:4px;align-items:center">
           <div style="font-size:10px;color:var(--text2)">Right Arm</div>
@@ -1180,7 +1183,7 @@ function gesture(name){
 
 /* ═══════ SERVO CONTROL ═══════ */
 /* Unified throttle + AbortController — NEVER freezes, NEVER accumulates stale fetches */
-const _SERVO_MS = 55;              // min ms between sends per servo (~18Hz max)
+const _SERVO_MS = 40;              // min ms between sends per servo (~25Hz max)
 let _servoTimers = {};             // name → deferred setTimeout id
 let _servoAbort = {};              // name → AbortController (cancel stale in-flight)
 let _servoLastSend = {};           // name → timestamp of last actual send
@@ -1674,7 +1677,7 @@ setInterval(loadModels, 60000);
 </html>"""
 
 
-# ─── Flask Routes ───────────────────────────────────────────────────────────
+# â”€â”€â”€ Flask Routes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 @app.route('/')
 def index():
@@ -1689,7 +1692,7 @@ def add_cache_headers(resp):
     resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     resp.headers["Pragma"] = "no-cache"
   else:
-    # HTML page — cache 60s, revalidate after
+    # HTML page â€” cache 60s, revalidate after
     resp.headers["Cache-Control"] = "public, max-age=60, must-revalidate"
   return resp
 
@@ -1852,7 +1855,7 @@ def api_send():
 
 
 _sensor_cache = {"data": None, "ts": 0}
-_sensor_cache_ttl = 1.0  # seconds — avoid reading sensors more than once per second
+_sensor_cache_ttl = 1.0  # seconds â€” avoid reading sensors more than once per second
 _filtered_sensor_facade = None
 
 @app.route('/api/sensors')
@@ -1960,7 +1963,7 @@ def api_gesture():
     if not name:
         return jsonify({"error": "no gesture name"}), 400
 
-    # Gesture → servo presets (always direct, no AI detour)
+    # Gesture â†’ servo presets (always direct, no AI detour)
     _SERVO_PRESETS = {
         "center_all":  [("neck", 90), ("arm_l", 120), ("arm_r", 91)],
         "raise_both":  [("arm_l", 100), ("arm_r", 120)],
@@ -1988,7 +1991,7 @@ def api_gesture():
     return jsonify({"ok": True, "name": name, "mode": "servo_direct"})
 
 
-# ── Servo API — Queue-based non-blocking worker ───────────────────────────
+# â”€â”€ Servo API â€” Queue-based non-blocking worker â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 def _sint(k, d):
     try: return int(os.getenv(k, d))
     except: return int(d)
@@ -1996,36 +1999,319 @@ def _sint(k, d):
 def _sbool(k, d='false'):
     return os.getenv(k, d).strip().lower() in ('1', 'true', 'yes')
 
+
+# ─── Servo Diagnostic Page HTML ─────────────────────────────────────────────
+_SERVO_DIAG_HTML = (
+    '<!DOCTYPE html><html lang="en"><head>'
+    '<meta charset="UTF-8">'
+    '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">'
+    '<title>JARVIS Servo Diagnostic</title>'
+    '<style>'
+    ':root{--bg:#0d1117;--card:#161b22;--border:#30363d;--accent:#58a6ff;'
+    '--green:#3fb950;--red:#f85149;--yellow:#d29922;--text:#c9d1d9;--dim:#8b949e;}'
+    '*{box-sizing:border-box;margin:0;padding:0;}'
+    'body{background:var(--bg);color:var(--text);font-family:\'Segoe UI\',system-ui,sans-serif;padding:12px;}'
+    'h1{font-size:1.15rem;color:var(--accent);margin-bottom:12px;}'
+    'h1 .tag{background:#1f2937;border:1px solid var(--accent);border-radius:4px;'
+    'font-size:.6rem;padding:1px 6px;color:var(--accent);margin-left:6px;}'
+    '.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}'
+    '@media(max-width:640px){.grid{grid-template-columns:1fr;}}'
+    '.card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:10px;}'
+    '.card h2{font-size:.78rem;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;'
+    'margin-bottom:10px;border-bottom:1px solid var(--border);padding-bottom:5px;}'
+    'label{font-size:.78rem;color:var(--dim);display:block;margin-bottom:3px;}'
+    'input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer;height:5px;margin-bottom:3px;}'
+    '.badge{display:inline-block;background:#1c2433;border:1px solid var(--border);border-radius:4px;'
+    'padding:2px 8px;font-size:.8rem;color:var(--accent);min-width:70px;text-align:center;}'
+    '.row{display:flex;align-items:center;gap:8px;margin-bottom:8px;}'
+    '.row label{flex:1;margin:0;}'
+    'button{padding:6px 11px;border:none;border-radius:5px;cursor:pointer;font-size:.78rem;font-weight:600;transition:opacity .15s;}'
+    'button:hover{opacity:.82;}'
+    '.bp{background:var(--accent);color:#0d1117;}'
+    '.bg{background:var(--green);color:#0d1117;}'
+    '.br{background:var(--red);color:#fff;}'
+    '.by{background:var(--yellow);color:#0d1117;}'
+    '.bd{background:#21262d;color:var(--text);border:1px solid var(--border);}'
+    '.steps{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;}'
+    '.steps button{padding:4px 7px;font-size:.72rem;}'
+    '.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;}'
+    '.iitem{background:#0d1117;border:1px solid var(--border);border-radius:4px;padding:4px 7px;}'
+    '.iitem .k{font-size:.68rem;color:var(--dim);}'
+    '.iitem .v{font-size:.82rem;color:var(--text);font-weight:700;}'
+    '.log{background:#0d1117;border:1px solid var(--border);border-radius:5px;'
+    'height:200px;overflow-y:auto;padding:8px;font-family:monospace;font-size:.7rem;}'
+    '.e{padding:2px 0;border-bottom:1px solid #1c2433;}'
+    '.ok{color:var(--green);} .err{color:var(--red);} .inf{color:var(--dim);}'
+    '.ts{color:#333;margin-right:5px;}'
+    '.fml{background:#0d1117;border:1px solid var(--border);border-radius:4px;'
+    'padding:7px;font-family:monospace;font-size:.72rem;color:var(--yellow);margin-bottom:8px;}'
+    '.sweep-bar{height:8px;border-radius:4px;background:#1c2433;border:1px solid var(--border);overflow:hidden;margin:5px 0;}'
+    '.sweep-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--green));transition:width .1s;width:0%;}'
+    '.tabs{display:flex;gap:3px;margin-bottom:10px;}'
+    '.tab{padding:5px 14px;border-radius:5px 5px 0 0;cursor:pointer;font-size:.78rem;'
+    'background:#21262d;border:1px solid var(--border);border-bottom:none;color:var(--dim);}'
+    '.tab.active{background:var(--card);color:var(--accent);border-color:var(--accent);}'
+    '.mtoggle{display:flex;margin-bottom:10px;border:1px solid var(--border);border-radius:6px;overflow:hidden;}'
+    '.mbtn{flex:1;padding:7px;font-size:.76rem;background:#21262d;color:var(--dim);border:none;cursor:pointer;font-weight:600;}'
+    '.mbtn.active{background:var(--accent);color:#0d1117;}'
+    '.back{display:inline-block;margin-bottom:12px;color:var(--accent);font-size:.78rem;text-decoration:none;}'
+    '</style></head><body>'
+    '<a href="/" class="back">&#8592; Back to JARVIS</a>'
+    '<h1>Servo Diagnostic <span class="tag">DIAG</span></h1>'
+    '<div class="tabs">'
+    '<div class="tab active" onclick="sel(\'neck\',this)">Neck</div>'
+    '<div class="tab" onclick="sel(\'arm_l\',this)">Arm L</div>'
+    '<div class="tab" onclick="sel(\'arm_r\',this)">Arm R</div>'
+    '</div>'
+    '<div class="grid">'
+
+    '<div>'
+    '<div class="card">'
+    '<h2>Control Mode</h2>'
+    '<div class="mtoggle">'
+    '<button class="mbtn active" id="mA" onclick="setMode(\'angle\')">Angle 0-360</button>'
+    '<button class="mbtn" id="mP" onclick="setMode(\'pulse\')">Pulse (us)</button>'
+    '</div>'
+
+    '<div id="pA">'
+    '<div class="fml" id="fml">angle -&gt; pulse formula</div>'
+    '<div class="row"><label>Angle</label><span class="badge" id="aVal">90</span></div>'
+    '<input type="range" id="aSlider" min="0" max="360" value="90" oninput="onA(this.value)">'
+    '<div style="display:flex;justify-content:space-between;font-size:.65rem;color:var(--dim);margin-bottom:7px;">'
+    '<span>0</span><span>90</span><span>180</span><span>270</span><span>360</span></div>'
+    '<div class="steps">'
+    '<button class="bd" onclick="stA(-25)">-25</button>'
+    '<button class="bd" onclick="stA(-10)">-10</button>'
+    '<button class="bd" onclick="stA(-5)">-5</button>'
+    '<button class="bd" onclick="stA(-1)">-1</button>'
+    '<button class="bd" onclick="stA(1)">+1</button>'
+    '<button class="bd" onclick="stA(5)">+5</button>'
+    '<button class="bd" onclick="stA(10)">+10</button>'
+    '<button class="bd" onclick="stA(25)">+25</button>'
+    '</div>'
+    '<div class="row" style="gap:5px;">'
+    '<button class="bp" onclick="sendAngle()">Send Angle</button>'
+    '<button class="by" onclick="sendCenter()">Center</button>'
+    '<button class="br" onclick="sendRelax()">Relax</button>'
+    '</div>'
+    '</div>'
+
+    '<div id="pP" style="display:none">'
+    '<div class="fml" id="fmlP">pulse (us) -&gt; pigpio pin</div>'
+    '<div class="row"><label>Pulse (us)</label><span class="badge" id="pVal">1500</span></div>'
+    '<input type="range" id="pSlider" min="0" max="3000" value="1500" step="10" oninput="onP(this.value)">'
+    '<div style="display:flex;justify-content:space-between;font-size:.65rem;color:var(--dim);margin-bottom:7px;">'
+    '<span>0</span><span>500</span><span>1500</span><span>2500</span><span>3000</span></div>'
+    '<div class="steps">'
+    '<button class="bd" onclick="stP(-200)">-200</button>'
+    '<button class="bd" onclick="stP(-50)">-50</button>'
+    '<button class="bd" onclick="stP(-10)">-10</button>'
+    '<button class="bd" onclick="stP(-1)">-1</button>'
+    '<button class="bd" onclick="stP(1)">+1</button>'
+    '<button class="bd" onclick="stP(10)">+10</button>'
+    '<button class="bd" onclick="stP(50)">+50</button>'
+    '<button class="bd" onclick="stP(200)">+200</button>'
+    '</div>'
+    '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">'
+    '<button class="bd" onclick="setP(500)">500</button>'
+    '<button class="bd" onclick="setP(1000)">1000</button>'
+    '<button class="bd" onclick="setP(1500)">1500(mid)</button>'
+    '<button class="bd" onclick="setP(2000)">2000</button>'
+    '<button class="bd" onclick="setP(2500)">2500</button>'
+    '</div>'
+    '<div class="row" style="gap:5px;">'
+    '<button class="bp" onclick="sendPulse()">Send Pulse</button>'
+    '<button class="br" onclick="sendPulseOff()">OFF (0)</button>'
+    '</div>'
+    '</div>'
+
+    '<hr style="border-color:var(--border);margin:8px 0;">'
+    '<label>Auto Sweep (find mechanical range)</label>'
+    '<div style="display:flex;gap:5px;margin:5px 0;">'
+    '<button class="by" id="swBtn" onclick="startSweep()">Sweep 500-2500</button>'
+    '<button class="bd" onclick="stopSweep()">Stop</button>'
+    '</div>'
+    '<div class="sweep-bar"><div class="sweep-fill" id="swFill"></div></div>'
+    '<div style="font-size:.68rem;color:var(--dim);" id="swSt">idle</div>'
+    '</div>'
+    '</div>'
+
+    '<div>'
+    '<div class="card">'
+    '<h2>Servo Config (.env)</h2>'
+    '<div class="info-grid">'
+    '<div class="iitem"><div class="k">servo</div><div class="v" id="iN">-</div></div>'
+    '<div class="iitem"><div class="k">GPIO pin</div><div class="v" id="iPin">-</div></div>'
+    '<div class="iitem"><div class="k">min_pulse</div><div class="v" id="iMnP">-</div></div>'
+    '<div class="iitem"><div class="k">max_pulse</div><div class="v" id="iMxP">-</div></div>'
+    '<div class="iitem"><div class="k">min_angle</div><div class="v" id="iMnA">-</div></div>'
+    '<div class="iitem"><div class="k">max_angle</div><div class="v" id="iMxA">-</div></div>'
+    '<div class="iitem"><div class="k">center</div><div class="v" id="iCtr">-</div></div>'
+    '<div class="iitem"><div class="k">reverse</div><div class="v" id="iRev">-</div></div>'
+    '<div class="iitem"><div class="k">offset</div><div class="v" id="iOff">-</div></div>'
+    '<div class="iitem"><div class="k">connected</div><div class="v" id="iConn">-</div></div>'
+    '<div class="iitem"><div class="k">tracked</div><div class="v" id="iCur">-</div></div>'
+    '</div>'
+    '<div class="fml" style="margin-top:8px;" id="ctrInfo">center pulse: ...</div>'
+    '</div>'
+    '<div class="card">'
+    '<h2>Log <button class="bd" style="float:right;padding:1px 7px;font-size:.68rem;" onclick="clrLog()">Clear</button></h2>'
+    '<div class="log" id="lb"></div>'
+    '</div>'
+    '</div>'
+    '</div>'
+
+    '<script>'
+    'var sv="neck",mode="angle",meta={},swR=false,swPulse=500,swDir=1,swT=null;'
+    'var B=window.location.origin;'
+
+    'function ts(){var n=new Date();return n.toTimeString().slice(0,8);}'
+    'function lg(m,c){var lb=document.getElementById("lb");'
+    'var d=document.createElement("div");d.className="e "+(c||"inf");'
+    'd.innerHTML=\'<span class="ts">\'+ts()+\'</span>\'+m;'
+    'lb.insertBefore(d,lb.firstChild);if(lb.children.length>80)lb.removeChild(lb.lastChild);}'
+    'function clrLog(){document.getElementById("lb").innerHTML="";}'
+
+    'function sel(n,el){sv=n;'
+    'document.querySelectorAll(".tab").forEach(function(t){t.classList.remove("active");});'
+    'el.classList.add("active");loadMeta();lg("Selected: "+n,"inf");}'
+
+    'function setMode(m){mode=m;'
+    'document.getElementById("pA").style.display=m==="angle"?"":"none";'
+    'document.getElementById("pP").style.display=m==="pulse"?"":"none";'
+    'document.getElementById("mA").classList.toggle("active",m==="angle");'
+    'document.getElementById("mP").classList.toggle("active",m==="pulse");}'
+
+    'function loadMeta(){fetch(B+"/api/servo/status").then(function(r){return r.json();}).then(function(d){'
+    'if(!d[sv])return; var m=d[sv]; meta=m;'
+    'document.getElementById("iN").textContent=sv;'
+    'document.getElementById("iPin").textContent="GPIO "+m.pin;'
+    'document.getElementById("iMnP").textContent=(m.min_pulse||"?")+"\u00b5s";'
+    'document.getElementById("iMxP").textContent=(m.max_pulse||"?")+"\u00b5s";'
+    'document.getElementById("iMnA").textContent=(m.min_angle||"?")+"deg";'
+    'document.getElementById("iMxA").textContent=(m.max_angle||"?")+"deg";'
+    'document.getElementById("iCtr").textContent=(m.center_angle||"?")+"deg";'
+    'document.getElementById("iRev").textContent=m.reverse?"YES":"no";'
+    'document.getElementById("iOff").textContent=(m.offset||0)+"deg";'
+    'document.getElementById("iConn").textContent=m.available?"OK":"NO";'
+    'document.getElementById("iCur").textContent=m.current_angle!=null?(m.current_angle+"deg"):"?";'
+    'var cp=m.min_pulse&&m.max_pulse?Math.round(m.min_pulse+(90/180)*(m.max_pulse-m.min_pulse)):1500;'
+    'document.getElementById("ctrInfo").textContent="Center pulse (90deg physical): "+cp+"\u00b5s";'
+    'updFml();'
+    '}).catch(function(e){lg("Status err: "+e,"err");});}'
+
+    'function updFml(){var m=meta;if(!m.min_pulse)return;'
+    'var a=parseInt(document.getElementById("aSlider").value);'
+    'var ph=m.reverse?(180-a):a;'
+    'var p=Math.round((m.min_pulse||500)+(ph/180)*((m.max_pulse||2500)-(m.min_pulse||500)));'
+    'var f=document.getElementById("fml");'
+    'if(f)f.textContent="angle="+a+"deg -> physical="+(m.reverse?"(180-"+a+")=":"")+ph+"deg -> "+p+"\u00b5s";}'
+
+    'function onA(v){document.getElementById("aVal").textContent=v+"deg";updFml();}'
+    'function onP(v){'
+    'document.getElementById("pVal").textContent=v+"\u00b5s";'
+    'var m=meta,fp=document.getElementById("fmlP");'
+    'if(fp&&m.min_pulse&&m.max_pulse&&parseInt(v)>0){'
+    'var ph=Math.round((v-m.min_pulse)/(m.max_pulse-m.min_pulse)*1800)/10;'
+    'var lg2=m.reverse?Math.round((180-ph)*10)/10:ph;'
+    'fp.textContent=v+"\u00b5s -> ~"+ph+"deg phys -> ~"+lg2+"deg logical";'
+    '}else if(fp){fp.textContent=parseInt(v)===0?"0\u00b5s = PWM OFF":v+"\u00b5s";}}'
+
+    'function stA(d){var s=document.getElementById("aSlider");var v=Math.max(0,Math.min(360,parseInt(s.value)+d));s.value=v;onA(v);}'
+    'function stP(d){var s=document.getElementById("pSlider");var v=Math.max(0,Math.min(3000,parseInt(s.value)+d));s.value=v;onP(v);}'
+    'function setP(v){document.getElementById("pSlider").value=v;onP(v);sendPulse();}'
+
+    'function sendAngle(){var a=parseInt(document.getElementById("aSlider").value);'
+    'fetch(B+"/api/servo/move",{method:"POST",headers:{"Content-Type":"application/json"},'
+    'body:JSON.stringify({servo:sv,angle:a,smooth:false})})'
+    '.then(function(r){return r.json();}).then(function(d){'
+    'if(d.ok)lg("ANGLE "+sv+"="+a+"deg","ok"); else lg("ANGLE ERR: "+JSON.stringify(d),"err");'
+    '}).catch(function(e){lg("err: "+e,"err");});}'
+
+    'function sendCenter(){var c=(meta.center_angle)||90;'
+    'document.getElementById("aSlider").value=c;onA(c);'
+    'fetch(B+"/api/servo/move",{method:"POST",headers:{"Content-Type":"application/json"},'
+    'body:JSON.stringify({servo:sv,angle:c,smooth:true})})'
+    '.then(function(r){return r.json();}).then(function(d){'
+    'if(d.ok)lg("CENTER "+sv+"="+c+"deg","ok"); else lg("CTR ERR: "+d.error,"err");'
+    '}).catch(function(e){lg("err: "+e,"err");});}'
+
+    'function sendRelax(){fetch(B+"/api/servo/relax",{method:"POST",'
+    'headers:{"Content-Type":"application/json"},body:JSON.stringify({servo:sv})})'
+    '.then(function(r){return r.json();}).then(function(d){'
+    'if(d.ok)lg("RELAX "+sv,"ok"); else lg("RELAX ERR: "+d.error,"err");'
+    '}).catch(function(e){lg("err: "+e,"err");});}'
+
+    'function sendPulse(){var p=parseInt(document.getElementById("pSlider").value);'
+    'fetch(B+"/api/servo/raw",{method:"POST",headers:{"Content-Type":"application/json"},'
+    'body:JSON.stringify({servo:sv,pulse_us:p})})'
+    '.then(function(r){return r.json();}).then(function(d){'
+    'if(d.ok){lg("RAW "+sv+"="+p+"\u00b5s"+(d.estimated_physical_deg!=null?" ~"+d.estimated_physical_deg+"deg phys":""),"ok");}'
+    'else{lg("RAW ERR: "+JSON.stringify(d),"err");}}).catch(function(e){lg("err: "+e,"err");});}'
+
+    'function sendPulseOff(){fetch(B+"/api/servo/zero",{method:"POST",'
+    'headers:{"Content-Type":"application/json"},body:JSON.stringify({servo:sv})})'
+    '.then(function(r){return r.json();}).then(function(d){'
+    'if(d.ok)lg("PWM OFF "+sv,"ok"); else lg("OFF ERR: "+d.error,"err");'
+    '}).catch(function(e){lg("err: "+e,"err");});'
+    'document.getElementById("pSlider").value=0;onP(0);}'
+
+    'function startSweep(){if(swR){stopSweep();return;}'
+    'swR=true;swPulse=500;swDir=1;'
+    'document.getElementById("swBtn").textContent="Stop Sweep";'
+    'lg("Sweep 500-2500\u00b5s, 25\u00b5s/120ms steps","inf");swTick();}'
+    'function stopSweep(){'
+    'swR=false;if(swT)clearTimeout(swT);'
+    'document.getElementById("swBtn").textContent="Sweep 500-2500";'
+    'document.getElementById("swFill").style.width="0%";'
+    'document.getElementById("swSt").textContent="Stopped at "+swPulse+"\u00b5s";'
+    'lg("Sweep stopped at "+swPulse+"\u00b5s","inf");}'
+    'function swTick(){if(!swR)return;'
+    'fetch(B+"/api/servo/raw",{method:"POST",headers:{"Content-Type":"application/json"},'
+    'body:JSON.stringify({servo:sv,pulse_us:swPulse})})'
+    '.then(function(r){return r.json();}).then(function(d){'
+    'var pct=Math.round((swPulse-500)/(2500-500)*100);'
+    'document.getElementById("swFill").style.width=pct+"%";'
+    'document.getElementById("swSt").textContent="Sweeping: "+swPulse+"\u00b5s ("+pct+"%)";'
+    'swPulse+=25*swDir;if(swPulse>2500){swPulse=2500;swDir=-1;}'
+    'if(swPulse<500){stopSweep();return;}'
+    'swT=setTimeout(swTick,120);}).catch(function(e){lg("Sweep err: "+e,"err");stopSweep();});}'
+
+    'window.onload=function(){loadMeta();setInterval(loadMeta,5000);'
+    'lg("Ready. Select servo and mode to begin.","inf");};'
+    '</script></body></html>'
+)
+
 # Servo config (read once at startup)
 _SERVO_DEFS = [
     # (name,  env_suf, def_pin, def_min, def_max, def_center)
-    ("neck",  "NECK",  18, 40,  130, 90),
-    ("arm_l", "ARM_L", 25, 10,  160, 120),
-    ("arm_r", "ARM_R", 23, 10,  160, 91),
+    ("neck",  "NECK",  18, 50,  130, 90),
+    ("arm_l", "ARM_L", 25, 40,  160, 120),
+    ("arm_r", "ARM_R", 23, 40,  160, 91),
 ]
-_SERVO_META: dict = {}   # name → {pin, min_angle, max_angle, center_angle, min_pulse, max_pulse, offset, reverse}
-_servo_objs: dict = {}   # name → Servo  (created once)
+_SERVO_META: dict = {}   # name â†’ {pin, min_angle, max_angle, center_angle, min_pulse, max_pulse, offset, reverse}
+_servo_objs: dict = {}   # name â†’ Servo  (created once)
 _servos_ready = False
 _servo_init_lock = threading.Lock()
 
 import time as _time
 from queue import Queue, Empty, PriorityQueue
 
-# Queue-based command worker — single background thread owns all servo I/O
+# Queue-based command worker â€” single background thread owns all servo I/O
 _servo_queue = PriorityQueue(maxsize=50)
-_servo_current_angle: dict = {}  # name → last commanded angle (for /status)
-_servo_last_source: dict = {}    # name → last command source (debug)
+_servo_current_angle: dict = {}  # name â†’ last commanded angle (for /status)
+_servo_last_source: dict = {}    # name â†’ last command source (debug)
 
 def _enqueue_servo(name, angle, priority=1, smooth=True, source="API"):
     try:
         _servo_queue.put_nowait((priority, _time.time(), name, angle, smooth, source))
     except Exception as e:
-        _log(f"[SERVO-Q] Full/error ({source} {name}→{angle}°): {e}\n", "warning")
+        _log(f"[SERVO-Q] Full/error ({source} {name}â†’{angle}Â°): {e}\n", "warning")
 
 def _servo_worker():
     """Single background thread: dequeues with priority and moves servo.
 
-    ALL servo I/O happens here — no other thread touches PWM.
+    ALL servo I/O happens here â€” no other thread touches PWM.
     smooth_move runs BLOCKING (always synchronous) so one move finishes
     before the next.  Auto-detach is managed here to prevent timer races.
 
@@ -2066,7 +2352,7 @@ def _servo_worker():
             age = _time.time() - ts
             if age > _stale_ms:
                 _drop_count += 1
-                _log(f"[SERVO-Q] Dropped stale cmd #{_cmd_count} ({source} {name}→{angle}° age={age:.1f}s)\n", "debug")
+                _log(f"[SERVO-Q] Dropped stale cmd #{_cmd_count} ({source} {name}â†’{angle}Â° age={age:.1f}s)\n", "debug")
                 continue
 
             servos = _ensure_servos()
@@ -2077,7 +2363,7 @@ def _servo_worker():
             meta = _SERVO_META[name]
             angle = max(meta["min_angle"], min(meta["max_angle"], angle))
 
-            # Deadband — skip if barely moved (unless gesture/preset which needs force)
+            # Deadband â€” skip if barely moved (unless gesture/preset which needs force)
             current = _servo_current_angle.get(name)
             if current is not None and abs(current - angle) < _deadband and priority <= 1:
                 continue
@@ -2085,7 +2371,7 @@ def _servo_worker():
             # Conflict detection (debug)
             prev_source = _servo_last_source.get(name, "")
             if prev_source and prev_source != source:
-                _log(f"[SERVO-Q] Source switch: {name} {prev_source}→{source} (angle={angle}°)\n", "debug")
+                _log(f"[SERVO-Q] Source switch: {name} {prev_source}â†’{source} (angle={angle}Â°)\n", "debug")
             _servo_last_source[name] = source
 
             _servo_current_angle[name] = angle
@@ -2130,15 +2416,17 @@ def _ensure_servos() -> dict:
             s = Servo(pin=pin, min_pulse=min_pulse, max_pulse=max_pulse,
                       angle_offset=offset, min_angle=min_angle, max_angle=max_angle,
                       reverse=reverse)
-            if s.pi is not None:
-                s.current_angle = center
+            # Do NOT pre-set current_angle — physical position at boot is unknown.
+            # Setting None forces first command to always fire (no deadband skip).
             _servo_objs[name] = s
             _SERVO_META[name] = {
                 "name": name, "pin": pin,
                 "min_angle": min_angle, "max_angle": max_angle,
                 "center_angle": center,
+                "min_pulse": min_pulse, "max_pulse": max_pulse,
+                "offset": offset, "reverse": reverse,
             }
-            _servo_current_angle[name] = center
+            _servo_current_angle[name] = None  # None = unknown at boot, first cmd always runs
         _servos_ready = True
     return _servo_objs
 
@@ -2150,11 +2438,15 @@ def api_servo_status():
         out = {}
         for name, servo in servos.items():
             meta = _SERVO_META[name]
-            cur = _servo_current_angle.get(name, meta["center_angle"])
+            cur = _servo_current_angle.get(name)
+            if cur is None:
+                cur = servo.current_angle
+            if cur is None:
+                cur = meta["center_angle"]
             out[name] = {
                 **meta,
                 "available":     servo.pi is not None and getattr(servo.pi, 'connected', False),
-                "current_angle": int(cur),
+                "current_angle": int(cur) if cur is not None else None,
             }
         return jsonify(out)
     except Exception as e:
@@ -2163,7 +2455,7 @@ def api_servo_status():
 
 @app.route('/api/servo/debug')
 def api_servo_debug():
-    """Debug endpoint — shows internal servo state, queue depth, last sources."""
+    """Debug endpoint â€” shows internal servo state, queue depth, last sources."""
     try:
         servos = _ensure_servos()
         out = {
@@ -2187,7 +2479,7 @@ def api_servo_debug():
 
 @app.route('/api/servo/move', methods=['POST'])
 def api_servo_move():
-    """Enqueue a servo move command — returns immediately (non-blocking)."""
+    """Enqueue a servo move command â€” returns immediately (non-blocking)."""
     data = request.get_json(force=True, silent=True) or {}
     name  = (data.get('servo') or '').strip()
     angle = data.get('angle')
@@ -2203,7 +2495,10 @@ def api_servo_move():
         return jsonify({"error": f"unknown servo '{name}'"}), 400
 
     smooth = bool(data.get("smooth", False))
-    _enqueue_servo(name, angle, priority=1, smooth=smooth, source="WebUI")
+    # Smooth=True means preset/gesture button — priority 2 bypasses deadband.
+    # Smooth=False means live slider drag — priority 1 keeps deadband (reduces jitter).
+    priority = 2 if smooth else 1
+    _enqueue_servo(name, angle, priority=priority, smooth=smooth, source="WebUI")
     return jsonify({"ok": True, "status": "queued", "servo": name, "angle": angle})
 
 
@@ -2226,7 +2521,66 @@ def api_servo_relax():
         return jsonify({"error": str(e)}), 500
 
 
-# ─── Remote Control routes ──────────────────────────────────────────────────
+@app.route('/api/servo/raw', methods=['POST'])
+def api_servo_raw():
+    """Diagnostic: direct raw pulse width in us. Bypasses all angle mapping, queue, deadband."""
+    data = request.get_json(force=True, silent=True) or {}
+    name = (data.get('servo') or '').strip().lower()
+    pulse = data.get('pulse_us')
+    if not name:
+        return jsonify({"error": "missing servo"}), 400
+    valid_names = {d[0] for d in _SERVO_DEFS}
+    if name not in valid_names:
+        return jsonify({"error": f"unknown servo '{name}'"}), 400
+    try:
+        pulse = int(pulse)
+    except (TypeError, ValueError):
+        return jsonify({"error": "pulse_us must be integer"}), 400
+    if not (0 <= pulse <= 3000):
+        return jsonify({"error": "pulse_us must be 0-3000"}), 400
+    try:
+        servos = _ensure_servos()
+        servos[name].set_pulse_width(pulse)
+        meta = _SERVO_META[name]
+        min_p, max_p = meta["min_pulse"], meta["max_pulse"]
+        if max_p != min_p and pulse > 0:
+            physical = round((pulse - min_p) / (max_p - min_p) * 180, 1)
+            logical = round(180 - physical, 1) if meta["reverse"] else physical
+        else:
+            physical = logical = None
+        return jsonify({"ok": True, "servo": name, "pulse_us": pulse,
+                        "pin": meta["pin"],
+                        "estimated_physical_deg": physical,
+                        "estimated_logical_deg": logical,
+                        "reverse": meta["reverse"]})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route('/api/servo/zero', methods=['POST'])
+def api_servo_zero():
+    """Send pulse=0 to release PWM (detach servo)."""
+    data = request.get_json(force=True, silent=True) or {}
+    name = (data.get('servo') or '').strip().lower()
+    valid_names = {d[0] for d in _SERVO_DEFS}
+    if name not in valid_names:
+        return jsonify({"error": f"unknown servo '{name}'"}), 400
+    try:
+        servos = _ensure_servos()
+        servos[name].set_pulse_width(0)
+        return jsonify({"ok": True, "servo": name, "pulse_us": 0})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route('/servo_diag')
+def servo_diag_page():
+    """Standalone servo diagnostic page."""
+    return _SERVO_DIAG_HTML, 200, {'Content-Type': 'text/html; charset=utf-8'}
+
+
+
+# â”€â”€â”€ Remote Control routes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 @app.route('/api/rc', methods=['POST'])
 def api_rc():
@@ -2344,7 +2698,7 @@ def _env_flag(name: str, default: str = 'false') -> bool:
   return os.getenv(name, default).lower() in ('true', '1', 'yes', 'on')
 
 
-# ─── Visitor API Routes ─────────────────────────────────────────────────────
+# â”€â”€â”€ Visitor API Routes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 @app.route('/api/visitor/data')
 def api_visitor_data():
@@ -2410,7 +2764,7 @@ def api_visitor_face_track():
         return jsonify({"error": str(e)}), 500
 
 
-# ─── Initialization (background thread) ────────────────────────────────────
+# â”€â”€â”€ Initialization (background thread) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 def _init_jarvis():
     """Initialize all JARVIS subsystems in background."""
@@ -2433,12 +2787,15 @@ def _init_jarvis():
             return (f"Samples[{samples_str}] | Best {summary.get('best_angle')} -> "
                     f"{summary.get('best_clearance_cm')}cm | Avg {summary.get('average_distance_cm')}cm")
 
+        from navigation.face_tracker import get_face_tracker
+        from navigation.person_follower import get_person_follower
+
         @tool
         def track_face(_: str = "") -> str:
             """Start face tracking mode."""
             global face_tracker
             if face_tracker is None:
-                face_tracker = get_face_tracker(None)
+                face_tracker = get_face_tracker()
             if face_tracker.is_tracking():
                 return "Already tracking."
             if face_tracker.start_tracking():
@@ -2464,7 +2821,7 @@ def _init_jarvis():
                     motors = MotorController()
                 except Exception:
                     motors = None
-                person_follower = get_person_follower(motors, sensor_manager, None)
+                person_follower = get_person_follower(motors, sensor_manager)
             if person_follower.is_following():
                 return "Already following."
             if person_follower.start_following():
@@ -3270,12 +3627,12 @@ def _init_jarvis():
             status_callback=_set_status,
         )
 
-        # --- Voice Engine (TTS only — STT via phone browser mic) ---
+        # --- Voice Engine (TTS only â€” STT via phone browser mic) ---
         try:
             from core.voice_engine import VoiceEngine
             voice_engine = VoiceEngine(
                 wake_word=None,
-                transcript_callback=None,  # No STT — phone mic handles this
+                transcript_callback=None,  # No STT â€” phone mic handles this
             )
             # Don't start listening (no BT mic needed), just enable TTS
             _log("Voice Engine loaded (TTS only, STT via phone browser).\n", "info")
@@ -3335,7 +3692,7 @@ def _init_jarvis():
         _init_done.set()  # Unblock anyway
 
 
-# ─── Main ───────────────────────────────────────────────────────────────────
+# â”€â”€â”€ Main â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 if __name__ == '__main__':
     # Get Pi's IP for display
@@ -3392,7 +3749,7 @@ if __name__ == '__main__':
     # Start JARVIS init in background
     threading.Thread(target=_init_jarvis, daemon=True).start()
 
-    # Start HTTP→HTTPS redirect on port 5000 (plain HTTP)
+    # Start HTTPâ†’HTTPS redirect on port 5000 (plain HTTP)
     # Main HTTPS server on port 5443
     from werkzeug.serving import make_server as _make_server
     import ssl as _ssl
