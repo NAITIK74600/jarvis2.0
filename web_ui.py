@@ -1,5 +1,5 @@
 """
-JARVIS Web UI — Lightweight Flask server accessible from phone/laptop.
+JARVIS Web UI â€” Lightweight Flask server accessible from phone/laptop.
 Run: sudo -E .venv/bin/python3 web_ui.py
 Open: http://<pi-ip>:5000  from any device on same WiFi.
 
@@ -16,7 +16,7 @@ from queue import Queue, Empty
 import subprocess
 import re
 
-# ─── Add project root to path ──────────────────────────────────────────────
+# â”€â”€â”€ Add project root to path â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPT_DIR)
 os.chdir(SCRIPT_DIR)
@@ -42,7 +42,7 @@ except ImportError:
         def tool(func):
             return func
 
-# ─── Globals ────────────────────────────────────────────────────────────────
+# â”€â”€â”€ Globals â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app = Flask(__name__)
 jarvis_core = None
 voice_engine = None
@@ -254,9 +254,9 @@ def _infer_structured_action_from_text(text: str):
     if name not in action_candidates:
       action_candidates.append(name)
 
-  if any(k in t for k in ("salute", "sailut", "सल्यूट", "सैल्यूट")):
+  if any(k in t for k in ("salute", "sailut", "à¤¸à¤²à¥à¤¯à¥‚à¤Ÿ", "à¤¸à¥ˆà¤²à¥à¤¯à¥‚à¤Ÿ")):
     add_action("salute")
-  if any(k in t for k in ("hands up", "raise hand", "raise both", "hath utha", "हाथ उठाओ")):
+  if any(k in t for k in ("hands up", "raise hand", "raise both", "hath utha", "à¤¹à¤¾à¤¥ à¤‰à¤ à¤¾à¤“")):
     add_action("hands_up")
   if any(k in t for k in ("move forward", "aage badho", "aage chalo", "forward", "aage")):
     add_action("move_forward")
@@ -272,7 +272,7 @@ def _infer_structured_action_from_text(text: str):
     add_action("smart_auto_on")
   if any(k in t for k in ("smart auto off", "stop companion mode", "companion mode off", "escort mode off")):
     add_action("smart_auto_off")
-  if any(k in t for k in ("temperature", "temp", "तापमान", "weather in room")):
+  if any(k in t for k in ("temperature", "temp", "à¤¤à¤¾à¤ªà¤®à¤¾à¤¨", "weather in room")):
     add_action("get_temperature")
   if any(k in t for k in ("detect person", "camera check", "run camera", "person detect", "koi aya", "someone came")):
     add_action("detect_person")
@@ -280,9 +280,9 @@ def _infer_structured_action_from_text(text: str):
     add_action("play_music")
   if any(k in t for k in ("stunt", "stunt karo", "stunt kro", "show stunt")):
     add_action("stunt_show")
-  if any(k in t for k in ("birthday", "wish birthday", "janamdin", "जन्मदिन")):
+  if any(k in t for k in ("birthday", "wish birthday", "janamdin", "à¤œà¤¨à¥à¤®à¤¦à¤¿à¤¨")):
     add_action("wish_birthday")
-  if any(k in t for k in ("obstacle", "distance", "ir", "front clear", "रास्ता")):
+  if any(k in t for k in ("obstacle", "distance", "ir", "front clear", "à¤°à¤¾à¤¸à¥à¤¤à¤¾")):
     add_action("detect_obstacle")
 
   if not action_candidates:
@@ -317,7 +317,7 @@ def _infer_structured_action_from_text(text: str):
   return root
 
 
-# ─── HTML UI (single page, works on phone) ─────────────────────────────────
+# â”€â”€â”€ HTML UI (single page, works on phone) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 HTML_PAGE = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -485,18 +485,18 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
 
 <!-- Tabs -->
 <div id="tabs">
-  <div class="tab active" data-tab="chat" onclick="switchTab('chat')">💬 Chat</div>
-  <div class="tab" data-tab="rc" onclick="switchTab('rc')">🎮 Remote</div>
-  <div class="tab" data-tab="gestures" onclick="switchTab('gestures')">🤖 Gestures</div>
-  <div class="tab" data-tab="visitors" onclick="switchTab('visitors')">👥 Visitors</div>
+  <div class="tab active" data-tab="chat" onclick="switchTab('chat')">ðŸ’¬ Chat</div>
+  <div class="tab" data-tab="rc" onclick="switchTab('rc')">ðŸŽ® Remote</div>
+  <div class="tab" data-tab="gestures" onclick="switchTab('gestures')">ðŸ¤– Gestures</div>
+  <div class="tab" data-tab="visitors" onclick="switchTab('visitors')">ðŸ‘¥ Visitors</div>
 </div>
 
-<!-- ═══════ TAB 1: Chat ═══════ -->
+<!-- â•â•â•â•â•â•â• TAB 1: Chat â•â•â•â•â•â•â• -->
 <div id="panel-chat" class="tab-panel active">
 
   <!-- Options -->
   <div id="opts-bar">
-    <label>🔊</label>
+    <label>ðŸ”Š</label>
     <label class="toggle"><input type="checkbox" id="tts-toggle" checked><span class="sl"></span></label>
     <label style="margin-left:6px">Lang:</label>
     <select id="voice-lang" class="opt-sel">
@@ -509,7 +509,7 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
       <option value="">Loading...</option>
     </select>
     <div id="mic-mode-wrap">
-      <span style="color:var(--text2);font-size:10px">🎤</span>
+      <span style="color:var(--text2);font-size:10px">ðŸŽ¤</span>
       <button class="mic-mode-btn active" id="mm-push" onclick="setMicMode('push')">Push</button>
       <button class="mic-mode-btn" id="mm-cont" onclick="setMicMode('continuous')">Always On</button>
     </div>
@@ -519,64 +519,64 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
   <div id="quick-btns">
     <button class="qbtn" onclick="send('hello jarvis')">Hello</button>
     <button class="qbtn" onclick="send('scan environment')">Scan</button>
-    <button class="qbtn" onclick="send('smart sensor report')">📊 Sensors</button>
-    <button class="qbtn" onclick="send('room explore karo')">🏠 Explore</button>
-    <button class="qbtn" onclick="send('follow me')">🐕 Follow</button>
-    <button class="qbtn" onclick="send('capture and analyze')">📷 Vision</button>
-    <button class="qbtn" onclick="send('guest introduction')">🎉 Guest</button>
-    <button class="qbtn" onclick="send('start expo demo')">🎪 Expo</button>
-    <button class="qbtn" onclick="send('enable security mode')">🔒 Guard</button>
-    <button class="qbtn" onclick="send('watch status')">👁 Watch</button>
-    <button class="qbtn" onclick="send('risk assessment')">⚡ Risk</button>
-    <button class="qbtn" onclick="send('tell joke hindi')">😂 Joke</button>
-    <button class="qbtn" onclick="send('fun fact')">💡 Fact</button>
-    <button class="qbtn" onclick="send('daily briefing')">📋 Brief</button>
-    <button class="qbtn" onclick="send('free weather chandigarh')">🌤️ Weather</button>
-    <button class="qbtn" onclick="send('system health')">🖥️ System</button>
-    <button class="qbtn" onclick="send('calculate 2+2')">🧮 Calc</button>
-    <button class="qbtn" onclick="send('play music')">🎵 Music</button>
+    <button class="qbtn" onclick="send('smart sensor report')">ðŸ“Š Sensors</button>
+    <button class="qbtn" onclick="send('room explore karo')">ðŸ  Explore</button>
+    <button class="qbtn" onclick="send('follow me')">ðŸ• Follow</button>
+    <button class="qbtn" onclick="send('capture and analyze')">ðŸ“· Vision</button>
+    <button class="qbtn" onclick="send('guest introduction')">ðŸŽ‰ Guest</button>
+    <button class="qbtn" onclick="send('start expo demo')">ðŸŽª Expo</button>
+    <button class="qbtn" onclick="send('enable security mode')">ðŸ”’ Guard</button>
+    <button class="qbtn" onclick="send('watch status')">ðŸ‘ Watch</button>
+    <button class="qbtn" onclick="send('risk assessment')">âš¡ Risk</button>
+    <button class="qbtn" onclick="send('tell joke hindi')">ðŸ˜‚ Joke</button>
+    <button class="qbtn" onclick="send('fun fact')">ðŸ’¡ Fact</button>
+    <button class="qbtn" onclick="send('daily briefing')">ðŸ“‹ Brief</button>
+    <button class="qbtn" onclick="send('free weather chandigarh')">ðŸŒ¤ï¸ Weather</button>
+    <button class="qbtn" onclick="send('system health')">ðŸ–¥ï¸ System</button>
+    <button class="qbtn" onclick="send('calculate 2+2')">ðŸ§® Calc</button>
+    <button class="qbtn" onclick="send('play music')">ðŸŽµ Music</button>
   </div>
 
   <!-- Sensor dashboard -->
   <div id="risk-banner"></div>
   <div id="sensor-bar">
-    <div class="s-card" id="sc-temp"><span class="s-icon">🌡️</span><span class="s-val" id="s-temp">--</span><span class="s-label">Temp</span></div>
-    <div class="s-card" id="sc-hum"><span class="s-icon">💧</span><span class="s-val" id="s-hum">--</span><span class="s-label">Humid</span></div>
-    <div class="s-card" id="sc-dist"><span class="s-icon">📏</span><span class="s-val" id="s-dist">--</span><span class="s-label">Dist</span></div>
-    <div class="s-card" id="sc-gas"><span class="s-icon">💨</span><span class="s-val" id="s-gas">--</span><span class="s-label">Alcohol</span></div>
-    <div class="s-card" id="sc-smoke"><span class="s-icon">🔥</span><span class="s-val" id="s-smoke">--</span><span class="s-label">Smoke</span></div>
-    <div class="s-card" id="sc-motion"><span class="s-icon">🚶</span><span class="s-val" id="s-motion">—</span><span class="s-label">Motion</span></div>
-    <div class="s-card" id="sc-ir-fl"><span class="s-icon">🔦</span><span class="s-val" id="s-ir-fl">--</span><span class="s-label">IR FL</span></div>
-    <div class="s-card" id="sc-ir-fr"><span class="s-icon">🔦</span><span class="s-val" id="s-ir-fr">--</span><span class="s-label">IR FR</span></div>
-    <div class="s-card" id="sc-cliff"><span class="s-icon">⬇️</span><span class="s-val" id="s-cliff">--</span><span class="s-label">Cliff</span></div>
+    <div class="s-card" id="sc-temp"><span class="s-icon">ðŸŒ¡ï¸</span><span class="s-val" id="s-temp">--</span><span class="s-label">Temp</span></div>
+    <div class="s-card" id="sc-hum"><span class="s-icon">ðŸ’§</span><span class="s-val" id="s-hum">--</span><span class="s-label">Humid</span></div>
+    <div class="s-card" id="sc-dist"><span class="s-icon">ðŸ“</span><span class="s-val" id="s-dist">--</span><span class="s-label">Dist</span></div>
+    <div class="s-card" id="sc-gas"><span class="s-icon">ðŸ’¨</span><span class="s-val" id="s-gas">--</span><span class="s-label">Alcohol</span></div>
+    <div class="s-card" id="sc-smoke"><span class="s-icon">ðŸ”¥</span><span class="s-val" id="s-smoke">--</span><span class="s-label">Smoke</span></div>
+    <div class="s-card" id="sc-motion"><span class="s-icon">ðŸš¶</span><span class="s-val" id="s-motion">â€”</span><span class="s-label">Motion</span></div>
+    <div class="s-card" id="sc-ir-fl"><span class="s-icon">ðŸ”¦</span><span class="s-val" id="s-ir-fl">--</span><span class="s-label">IR FL</span></div>
+    <div class="s-card" id="sc-ir-fr"><span class="s-icon">ðŸ”¦</span><span class="s-val" id="s-ir-fr">--</span><span class="s-label">IR FR</span></div>
+    <div class="s-card" id="sc-cliff"><span class="s-icon">â¬‡ï¸</span><span class="s-val" id="s-cliff">--</span><span class="s-label">Cliff</span></div>
   </div>
 
   <!-- Log -->
   <div id="log"></div>
 </div>
 
-<!-- ═══════ TAB 2: Remote Control ═══════ -->
+<!-- â•â•â•â•â•â•â• TAB 2: Remote Control â•â•â•â•â•â•â• -->
 <div id="panel-rc" class="tab-panel">
   <div id="rc-panel">
-    <h3>🎮 REMOTE CONTROL</h3>
+    <h3>ðŸŽ® REMOTE CONTROL</h3>
 
     <!-- D-Pad (8-direction + stop) -->
     <div class="rc-grid">
-      <button class="rc-btn" data-dir="forward_left" title="Forward Left">◤</button>
-      <button class="rc-btn" data-dir="forward" title="Forward">▲</button>
-      <button class="rc-btn" data-dir="forward_right" title="Forward Right">◥</button>
-      <button class="rc-btn" data-dir="left" title="Left">◄</button>
+      <button class="rc-btn" data-dir="forward_left" title="Forward Left">â—¤</button>
+      <button class="rc-btn" data-dir="forward" title="Forward">â–²</button>
+      <button class="rc-btn" data-dir="forward_right" title="Forward Right">â—¥</button>
+      <button class="rc-btn" data-dir="left" title="Left">â—„</button>
       <button class="rc-btn stop-btn" onclick="rcCmd('stop')" title="Stop">STOP</button>
-      <button class="rc-btn" data-dir="right" title="Right">►</button>
-      <button class="rc-btn" data-dir="backward_left" title="Backward Left">◣</button>
-      <button class="rc-btn" data-dir="backward" title="Backward">▼</button>
-      <button class="rc-btn" data-dir="backward_right" title="Backward Right">◢</button>
+      <button class="rc-btn" data-dir="right" title="Right">â–º</button>
+      <button class="rc-btn" data-dir="backward_left" title="Backward Left">â—£</button>
+      <button class="rc-btn" data-dir="backward" title="Backward">â–¼</button>
+      <button class="rc-btn" data-dir="backward_right" title="Backward Right">â—¢</button>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:8px">
-      <button class="qbtn" onclick="rcPulse('left',650)">↺ Turn Left</button>
-      <button class="qbtn" onclick="rcPulse('right',650)">↻ Turn Right</button>
-      <button class="qbtn" onclick="rcSpin360('right')">🌀 Spin</button>
-      <button class="qbtn" onclick="send('jarvis stunt kro')">🎯 Stunt</button>
+      <button class="qbtn" onclick="rcPulse('left',650)">â†º Turn Left</button>
+      <button class="qbtn" onclick="rcPulse('right',650)">â†» Turn Right</button>
+      <button class="qbtn" onclick="rcSpin360('right')">ðŸŒ€ Spin</button>
+      <button class="qbtn" onclick="send('jarvis stunt kro')">ðŸŽ¯ Stunt</button>
     </div>
 
     <!-- Speed -->
@@ -617,66 +617,66 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
     </div>
 
     <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:2px;max-width:280px">
-      <button class="qbtn" style="font-size:10px;padding:5px 8px" onclick="rcPulse('forward',550)">⬆ Forward</button>
-      <button class="qbtn" style="font-size:10px;padding:5px 8px" onclick="rcPulse('backward',550)">⬇ Backward</button>
-      <button class="qbtn" style="font-size:10px;padding:5px 8px" onclick="rcPulse('left',650)">⬅ Left</button>
-      <button class="qbtn" style="font-size:10px;padding:5px 8px" onclick="rcPulse('right',650)">➡ Right</button>
-      <button class="qbtn" style="font-size:10px;padding:5px 8px" onclick="rcPulse('curve_left',700)">↖ Curve L</button>
-      <button class="qbtn" style="font-size:10px;padding:5px 8px" onclick="rcPulse('curve_right',700)">↗ Curve R</button>
-      <button class="qbtn" style="font-size:10px;padding:5px 8px" onclick="rcSpin360('left')">⟲ 360</button>
-      <button class="qbtn" style="font-size:10px;padding:5px 8px" onclick="rcSpin360('right')">⟳ 360</button>
+      <button class="qbtn" style="font-size:10px;padding:5px 8px" onclick="rcPulse('forward',550)">â¬† Forward</button>
+      <button class="qbtn" style="font-size:10px;padding:5px 8px" onclick="rcPulse('backward',550)">â¬‡ Backward</button>
+      <button class="qbtn" style="font-size:10px;padding:5px 8px" onclick="rcPulse('left',650)">â¬… Left</button>
+      <button class="qbtn" style="font-size:10px;padding:5px 8px" onclick="rcPulse('right',650)">âž¡ Right</button>
+      <button class="qbtn" style="font-size:10px;padding:5px 8px" onclick="rcPulse('curve_left',700)">â†– Curve L</button>
+      <button class="qbtn" style="font-size:10px;padding:5px 8px" onclick="rcPulse('curve_right',700)">â†— Curve R</button>
+      <button class="qbtn" style="font-size:10px;padding:5px 8px" onclick="rcSpin360('left')">âŸ² 360</button>
+      <button class="qbtn" style="font-size:10px;padding:5px 8px" onclick="rcSpin360('right')">âŸ³ 360</button>
     </div>
 
     <hr style="border-color:var(--border);width:260px;margin:4px 0">
 
-    <!-- ── SERVO CONTROL ── -->
+    <!-- â”€â”€ SERVO CONTROL â”€â”€ -->
     <div class="servo-section" id="servo-panel">
-      <h4>🦾 SERVO CONTROL
-        <button class="relax-btn" style="width:auto;padding:4px 10px;font-size:10px" onclick="relaxAll()">⏹ Relax All</button>
+      <h4>ðŸ¦¾ SERVO CONTROL
+        <button class="relax-btn" style="width:auto;padding:4px 10px;font-size:10px" onclick="relaxAll()">â¹ Relax All</button>
       </h4>
 
       <!-- Neck -->
       <div class="servo-row">
-        <label>Neck<span id="servo-val-neck">90°</span></label>
+        <label>Neck<span id="servo-val-neck">90Â°</span></label>
         <input type="range" id="servo-neck" min="40" max="130" value="90" step="2"
                oninput="servoSlider('neck',this.value)">
         <div class="servo-presets">
-          <button onclick="servoPreset('neck',130)">◀ Left</button>
-          <button onclick="servoPreset('neck',90)">● Center</button>
-          <button onclick="servoPreset('neck',50)">Right ▶</button>
+          <button onclick="servoPreset('neck',130)">â—€ Left</button>
+          <button onclick="servoPreset('neck',90)">â— Center</button>
+          <button onclick="servoPreset('neck',50)">Right â–¶</button>
         </div>
       </div>
 
       <!-- Arm L -->
       <div class="servo-row">
-        <label>Arm Left<span id="servo-val-arm_l">120°</span></label>
+        <label>Arm Left<span id="servo-val-arm_l">120Â°</span></label>
         <input type="range" id="servo-arm_l" min="10" max="160" value="120" step="3"
                oninput="servoSlider('arm_l',this.value)">
         <div class="servo-presets">
-          <button onclick="servoPreset('arm_l',100)">▲ Up</button>
-          <button onclick="servoPreset('arm_l',120)">● Idle</button>
-          <button onclick="servoPreset('arm_l',150)">▼ Down</button>
+          <button onclick="servoPreset('arm_l',100)">â–² Up</button>
+          <button onclick="servoPreset('arm_l',120)">â— Idle</button>
+          <button onclick="servoPreset('arm_l',150)">â–¼ Down</button>
         </div>
       </div>
 
       <!-- Arm R -->
       <div class="servo-row">
-        <label>Arm Right<span id="servo-val-arm_r">91°</span></label>
+        <label>Arm Right<span id="servo-val-arm_r">91Â°</span></label>
         <input type="range" id="servo-arm_r" min="10" max="160" value="91" step="3"
                oninput="servoSlider('arm_r',this.value)">
         <div class="servo-presets">
-          <button onclick="servoPreset('arm_r',120)">▲ Up</button>
-          <button onclick="servoPreset('arm_r',91)">● Idle</button>
-          <button onclick="servoPreset('arm_r',60)">🫡 Salute</button>
+          <button onclick="servoPreset('arm_r',120)">â–² Up</button>
+          <button onclick="servoPreset('arm_r',91)">â— Idle</button>
+          <button onclick="servoPreset('arm_r',60)">ðŸ«¡ Salute</button>
         </div>
       </div>
 
       <!-- Quick servo actions -->
       <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:center;margin-top:2px">
-        <button class="qbtn" style="font-size:10px;padding:4px 8px" onclick="servoPreset('neck',90);servoPreset('arm_l',120);servoPreset('arm_r',91)">🎯 All Center</button>
-        <button class="qbtn" style="font-size:10px;padding:4px 8px" onclick="gesture('raise_both')">🙌 Raise Both</button>
-        <button class="qbtn" style="font-size:10px;padding:4px 8px" onclick="gesture('salute')">🫡 Salute</button>
-        <button class="qbtn" style="font-size:10px;padding:4px 8px" onclick="gesture('wave')">👋 Wave</button>
+        <button class="qbtn" style="font-size:10px;padding:4px 8px" onclick="servoPreset('neck',90);servoPreset('arm_l',120);servoPreset('arm_r',91)">ðŸŽ¯ All Center</button>
+        <button class="qbtn" style="font-size:10px;padding:4px 8px" onclick="gesture('raise_both')">ðŸ™Œ Raise Both</button>
+        <button class="qbtn" style="font-size:10px;padding:4px 8px" onclick="gesture('salute')">ðŸ«¡ Salute</button>
+        <button class="qbtn" style="font-size:10px;padding:4px 8px" onclick="gesture('wave')">ðŸ‘‹ Wave</button>
       </div>
       <div id="servo-msg" style="font-size:10px;color:var(--text2);text-align:center;min-height:14px"></div>
     </div>
@@ -686,8 +686,8 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
     <!-- IP Camera -->
     <div style="width:260px">
       <div style="display:flex;align-items:center;gap:4px">
-        <input type="text" id="cam-url" placeholder="📹 IP Webcam base URL (e.g. 192.168.1.5:8080)" style="flex:1;padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:11px">
-        <button class="qbtn" onclick="toggleCam()" id="cam-toggle-btn" style="padding:5px 8px">📹</button>
+        <input type="text" id="cam-url" placeholder="ðŸ“¹ IP Webcam base URL (e.g. 192.168.1.5:8080)" style="flex:1;padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:11px">
+        <button class="qbtn" onclick="toggleCam()" id="cam-toggle-btn" style="padding:5px 8px">ðŸ“¹</button>
       </div>
       <div style="font-size:8px;color:var(--text2);margin-top:2px">IP Webcam / DroidCam / any MJPEG source</div>
       <div id="cam-feed" style="display:none;margin-top:6px;border-radius:8px;overflow:hidden;background:#000;position:relative">
@@ -695,25 +695,25 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
         <div id="cam-status" style="position:absolute;top:4px;left:4px;font-size:9px;color:#0f0;background:rgba(0,0,0,0.6);padding:2px 6px;border-radius:4px">LIVE</div>
       </div>
       <div id="cam-actions" style="display:none;margin-top:4px;gap:4px;flex-wrap:wrap;justify-content:center">
-        <button class="qbtn" style="font-size:9px;padding:3px 8px" onclick="camCapture()">📸 Capture</button>
-        <button class="qbtn" style="font-size:9px;padding:3px 8px" onclick="send('capture and analyze image')">🔍 Analyze</button>
-        <button class="qbtn" style="font-size:9px;padding:3px 8px" onclick="send('security scan full')">🔫 Security</button>
-        <button class="qbtn" style="font-size:9px;padding:3px 8px" onclick="send('check environment visual')">🏠 Env Check</button>
+        <button class="qbtn" style="font-size:9px;padding:3px 8px" onclick="camCapture()">ðŸ“¸ Capture</button>
+        <button class="qbtn" style="font-size:9px;padding:3px 8px" onclick="send('capture and analyze image')">ðŸ” Analyze</button>
+        <button class="qbtn" style="font-size:9px;padding:3px 8px" onclick="send('security scan full')">ðŸ”« Security</button>
+        <button class="qbtn" style="font-size:9px;padding:3px 8px" onclick="send('check environment visual')">ðŸ  Env Check</button>
       </div>
     </div>
 
     <!-- Quick RC actions -->
     <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:4px">
-      <button class="qbtn" onclick="send('scan environment')">🔍 Scan</button>
-      <button class="qbtn" onclick="send('start avoidance drive')">🛡 Auto-Avoid</button>
-      <button class="qbtn" onclick="send('stop avoidance drive')">✋ Stop Avoid</button>
-      <button class="qbtn" onclick="send('start companion mode')">🤖 Smart Auto ON</button>
-      <button class="qbtn" onclick="send('stop companion mode')">⏹ Smart Auto OFF</button>
-      <button class="qbtn" onclick="send('type mode on')">⌨️ Type Mode</button>
-      <button class="qbtn" onclick="send('voice mode on')">🔊 Voice Mode</button>
-      <button class="qbtn" onclick="send('follow me')">🐕 Follow</button>
-      <button class="qbtn" onclick="send('stop following')">🛑 Stop Follow</button>
-      <button class="qbtn" onclick="send('room explore karo')">🏠 Explore</button>
+      <button class="qbtn" onclick="send('scan environment')">ðŸ” Scan</button>
+      <button class="qbtn" onclick="send('start avoidance drive')">ðŸ›¡ Auto-Avoid</button>
+      <button class="qbtn" onclick="send('stop avoidance drive')">âœ‹ Stop Avoid</button>
+      <button class="qbtn" onclick="send('start companion mode')">ðŸ¤– Smart Auto ON</button>
+      <button class="qbtn" onclick="send('stop companion mode')">â¹ Smart Auto OFF</button>
+      <button class="qbtn" onclick="send('type mode on')">âŒ¨ï¸ Type Mode</button>
+      <button class="qbtn" onclick="send('voice mode on')">ðŸ”Š Voice Mode</button>
+      <button class="qbtn" onclick="send('follow me')">ðŸ• Follow</button>
+      <button class="qbtn" onclick="send('stop following')">ðŸ›‘ Stop Follow</button>
+      <button class="qbtn" onclick="send('room explore karo')">ðŸ  Explore</button>
     </div>
     <div style="margin-top:10px;width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,0.02)">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
@@ -727,101 +727,101 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
       </div>
       <div id="interaction-summary" style="font-size:10px;color:var(--text2);text-align:center;line-height:1.45">Checking interaction status...</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:8px">
-        <button class="qbtn" onclick="send('escort mode on')">🚶 Escort ON</button>
-        <button class="qbtn" onclick="send('escort mode off')">🛑 Escort OFF</button>
-        <button class="qbtn" onclick="send('smart auto status')">📡 Smart Status</button>
-        <button class="qbtn" onclick="send('follow mode status')">🐕 Follow Status</button>
-        <button class="qbtn" onclick="send('aage jao')">⬆ Aage Jao</button>
-        <button class="qbtn" onclick="send('peeche aao')">⬇ Pichhe Jao</button>
-        <button class="qbtn" onclick="send('ruk jao')">✋ Ruko</button>
+        <button class="qbtn" onclick="send('escort mode on')">ðŸš¶ Escort ON</button>
+        <button class="qbtn" onclick="send('escort mode off')">ðŸ›‘ Escort OFF</button>
+        <button class="qbtn" onclick="send('smart auto status')">ðŸ“¡ Smart Status</button>
+        <button class="qbtn" onclick="send('follow mode status')">ðŸ• Follow Status</button>
+        <button class="qbtn" onclick="send('aage jao')">â¬† Aage Jao</button>
+        <button class="qbtn" onclick="send('peeche aao')">â¬‡ Pichhe Jao</button>
+        <button class="qbtn" onclick="send('ruk jao')">âœ‹ Ruko</button>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ═══════ TAB 3: Gestures ═══════ -->
+<!-- â•â•â•â•â•â•â• TAB 3: Gestures â•â•â•â•â•â•â• -->
 <div id="panel-gestures" class="tab-panel">
   <div style="padding:12px;display:flex;flex-direction:column;gap:10px;align-items:center;flex:1;overflow-y:auto">
-    <h3 style="color:var(--accent);font-size:14px">🤖 GESTURES & SERVO CONTROL</h3>
+    <h3 style="color:var(--accent);font-size:14px">ðŸ¤– GESTURES & SERVO CONTROL</h3>
 
     <!-- Gesture Touchpad for Neck -->
     <div class="gpad-wrap">
-      <h4>🕹️ Neck Gesture Pad <span style="font-size:10px;color:var(--text2)">(drag left/right)</span></h4>
+      <h4>ðŸ•¹ï¸ Neck Gesture Pad <span style="font-size:10px;color:var(--text2)">(drag left/right)</span></h4>
       <div id="gesture-pad">
         <div id="gpad-dot"></div>
       </div>
       <div class="gpad-axis">
-        <span>◀ Left (130°)</span>
-        <span id="gpad-neck-val">90°</span>
-        <span>Right (50°) ▶</span>
+        <span>â—€ Left (130Â°)</span>
+        <span id="gpad-neck-val">90Â°</span>
+        <span>Right (50Â°) â–¶</span>
       </div>
     </div>
 
     <!-- Arm quick controls -->
     <div style="width:100%;max-width:300px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 12px">
-      <div style="font-size:11px;color:var(--accent);font-weight:700;margin-bottom:8px">🦾 ARM QUICK CONTROL</div>
+      <div style="font-size:11px;color:var(--accent);font-weight:700;margin-bottom:8px">ðŸ¦¾ ARM QUICK CONTROL</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <div style="display:flex;flex-direction:column;gap:4px;align-items:center">
           <div style="font-size:10px;color:var(--text2)">Left Arm</div>
-          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_l',100)">▲ Up</button>
-          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_l',120)">● Idle</button>
-          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_l',150)">▼ Down</button>
+          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_l',100)">â–² Up</button>
+          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_l',120)">â— Idle</button>
+          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_l',150)">â–¼ Down</button>
         </div>
         <div style="display:flex;flex-direction:column;gap:4px;align-items:center">
           <div style="font-size:10px;color:var(--text2)">Right Arm</div>
-          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_r',120)">▲ Up</button>
-          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_r',91)">● Idle</button>
-          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_r',60)">🫡 Salute</button>
+          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_r',120)">â–² Up</button>
+          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_r',91)">â— Idle</button>
+          <button class="gest-btn" style="width:100%" onclick="servoPreset('arm_r',60)">ðŸ«¡ Salute</button>
         </div>
       </div>
     </div>
 
     <!-- Relax All -->
-    <button class="relax-btn" style="width:100%;max-width:300px" onclick="relaxAll()">⏹ RELAX ALL SERVOS</button>
+    <button class="relax-btn" style="width:100%;max-width:300px" onclick="relaxAll()">â¹ RELAX ALL SERVOS</button>
 
     <!-- Gesture buttons -->
     <h4 style="color:var(--text2);font-size:12px;align-self:flex-start;padding-left:4px">Body Gestures</h4>
     <div class="gesture-grid">
-      <button class="gest-btn" onclick="gesture('namaste')">🙏 Namaste</button>
-      <button class="gest-btn" onclick="gesture('wave')">👋 Wave</button>
-      <button class="gest-btn" onclick="gesture('salute')">🫡 Salute</button>
-      <button class="gest-btn" onclick="gesture('nod_yes')">✅ Nod Yes</button>
-      <button class="gest-btn" onclick="gesture('nod_no')">❌ Nod No</button>
-      <button class="gest-btn" onclick="gesture('raise_both')">🙌 Raise Both</button>
-      <button class="gest-btn" onclick="gesture('bow')">🎩 Bow</button>
-      <button class="gest-btn" onclick="gesture('look_around')">👀 Look</button>
-      <button class="gest-btn" onclick="gesture('excited')">🎉 Excited</button>
-      <button class="gest-btn" onclick="gesture('thinking')">🤔 Think</button>
-      <button class="gest-btn" onclick="gesture('center_all')">🎯 Center</button>
-      <button class="gest-btn" onclick="gesture('alert')">⚠️ Alert</button>
+      <button class="gest-btn" onclick="gesture('namaste')">ðŸ™ Namaste</button>
+      <button class="gest-btn" onclick="gesture('wave')">ðŸ‘‹ Wave</button>
+      <button class="gest-btn" onclick="gesture('salute')">ðŸ«¡ Salute</button>
+      <button class="gest-btn" onclick="gesture('nod_yes')">âœ… Nod Yes</button>
+      <button class="gest-btn" onclick="gesture('nod_no')">âŒ Nod No</button>
+      <button class="gest-btn" onclick="gesture('raise_both')">ðŸ™Œ Raise Both</button>
+      <button class="gest-btn" onclick="gesture('bow')">ðŸŽ© Bow</button>
+      <button class="gest-btn" onclick="gesture('look_around')">ðŸ‘€ Look</button>
+      <button class="gest-btn" onclick="gesture('excited')">ðŸŽ‰ Excited</button>
+      <button class="gest-btn" onclick="gesture('thinking')">ðŸ¤” Think</button>
+      <button class="gest-btn" onclick="gesture('center_all')">ðŸŽ¯ Center</button>
+      <button class="gest-btn" onclick="gesture('alert')">âš ï¸ Alert</button>
     </div>
     <h4 style="color:var(--text2);font-size:12px;margin-top:4px;align-self:flex-start;padding-left:4px">Combos (Voice + Gesture + LCD)</h4>
     <div class="gesture-grid">
-      <button class="gest-btn" onclick="send('perform combo dance')">💃 Dance</button>
-      <button class="gest-btn" onclick="send('perform combo celebrate')">🎊 Celebrate</button>
-      <button class="gest-btn" onclick="send('perform combo introduce')">📢 Introduce</button>
-      <button class="gest-btn" onclick="send('perform combo bow')">🤵 Bow</button>
-      <button class="gest-btn" onclick="send('perform combo alert')">🚨 Alert</button>
-      <button class="gest-btn" onclick="send('perform combo namaste')">🙏 Namaste+</button>
-      <button class="gest-btn" onclick="send('greet visitor')">🎉 Greet</button>
-      <button class="gest-btn" onclick="send('showcase sensors')">📊 Showcase</button>
+      <button class="gest-btn" onclick="send('perform combo dance')">ðŸ’ƒ Dance</button>
+      <button class="gest-btn" onclick="send('perform combo celebrate')">ðŸŽŠ Celebrate</button>
+      <button class="gest-btn" onclick="send('perform combo introduce')">ðŸ“¢ Introduce</button>
+      <button class="gest-btn" onclick="send('perform combo bow')">ðŸ¤µ Bow</button>
+      <button class="gest-btn" onclick="send('perform combo alert')">ðŸš¨ Alert</button>
+      <button class="gest-btn" onclick="send('perform combo namaste')">ðŸ™ Namaste+</button>
+      <button class="gest-btn" onclick="send('greet visitor')">ðŸŽ‰ Greet</button>
+      <button class="gest-btn" onclick="send('showcase sensors')">ðŸ“Š Showcase</button>
     </div>
     <div id="gest-status" style="font-size:10px;color:var(--text2);min-height:14px;text-align:center;padding-bottom:8px"></div>
   </div>
 </div>
 
-<!-- ═══════ TAB 4: Visitors ═══════ -->
+<!-- â•â•â•â•â•â•â• TAB 4: Visitors â•â•â•â•â•â•â• -->
 <div id="panel-visitors" class="tab-panel">
   <div id="visitor-panel">
-    <h3>👥 VISITOR MANAGEMENT</h3>
+    <h3>ðŸ‘¥ VISITOR MANAGEMENT</h3>
 
     <!-- Tracking Controls -->
     <div class="v-card">
-      <h4>🔍 Visitor Tracking</h4>
+      <h4>ðŸ” Visitor Tracking</h4>
       <div class="v-row">
         <label>Status:</label>
         <span id="vt-status" class="v-status off">OFF</span>
-        <button class="qbtn" style="padding:4px 10px;font-size:10px;margin-left:auto" onclick="vtToggle()" id="vt-btn">▶ Start</button>
+        <button class="qbtn" style="padding:4px 10px;font-size:10px;margin-left:auto" onclick="vtToggle()" id="vt-btn">â–¶ Start</button>
       </div>
       <div class="v-row">
         <label>Face Detect:</label>
@@ -836,27 +836,27 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
 
     <!-- Owner Enrollment -->
     <div class="v-card">
-      <h4>👑 Owner Voice</h4>
+      <h4>ðŸ‘‘ Owner Voice</h4>
       <div id="owner-enrolled-info" style="display:none">
-        <div class="v-row"><label>Owner:</label><span id="owner-name-disp" style="color:var(--green)">—</span>
+        <div class="v-row"><label>Owner:</label><span id="owner-name-disp" style="color:var(--green)">â€”</span>
           <span id="owner-verify-badge" class="v-status off">Not Verified</span>
         </div>
         <div class="v-row">
           <input type="text" id="owner-passphrase-verify" placeholder="Speak passphrase to verify...">
-          <button class="qbtn" style="padding:4px 8px;font-size:10px" onclick="ownerVerify()">🔓 Verify</button>
+          <button class="qbtn" style="padding:4px 8px;font-size:10px" onclick="ownerVerify()">ðŸ”“ Verify</button>
         </div>
         <div class="v-row"><button class="qbtn" style="padding:3px 8px;font-size:9px;color:var(--red)" onclick="ownerReset()">Reset Enrollment</button></div>
       </div>
       <div id="owner-enroll-form">
         <div class="v-row"><label>Name:</label><input type="text" id="owner-name-input" placeholder="Your name" value=""></div>
         <div class="v-row"><label>Passphrase:</label><input type="text" id="owner-passphrase-input" placeholder="Secret phrase (3+ words)"></div>
-        <button class="qbtn" style="padding:5px 12px;font-size:11px;margin-top:4px;width:100%" onclick="ownerEnroll()">👑 Enroll as Owner</button>
+        <button class="qbtn" style="padding:5px 12px;font-size:11px;margin-top:4px;width:100%" onclick="ownerEnroll()">ðŸ‘‘ Enroll as Owner</button>
       </div>
     </div>
 
     <!-- Register Visitor -->
     <div class="v-card">
-      <h4>📝 Register Visitor</h4>
+      <h4>ðŸ“ Register Visitor</h4>
       <div class="v-row">
         <input type="text" id="visitor-name-input" placeholder="Visitor's name">
         <button class="qbtn" style="padding:4px 10px;font-size:10px" onclick="registerVisitor()">Add</button>
@@ -865,7 +865,7 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
 
     <!-- Visitor List -->
     <div class="v-card">
-      <h4>📋 Known Visitors <span id="v-count" style="color:var(--text2);font-size:10px">(0)</span></h4>
+      <h4>ðŸ“‹ Known Visitors <span id="v-count" style="color:var(--text2);font-size:10px">(0)</span></h4>
       <div class="v-list" id="v-list">
         <div style="color:var(--text2);font-size:11px;padding:8px;text-align:center">No visitors yet</div>
       </div>
@@ -873,7 +873,7 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
 
     <!-- Visit Log -->
     <div class="v-card">
-      <h4>📜 Recent Activity</h4>
+      <h4>ðŸ“œ Recent Activity</h4>
       <div id="v-log" style="max-height:120px;overflow-y:auto">
         <div style="color:var(--text2);font-size:11px;padding:8px;text-align:center">No activity</div>
       </div>
@@ -881,10 +881,10 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
 
     <!-- Quick Actions -->
     <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:320px">
-      <button class="qbtn" onclick="send('visitor tracking status')">📊 Status</button>
-      <button class="qbtn" onclick="send('who is speaking')">🗣 Who</button>
-      <button class="qbtn" onclick="send('list visitors')">📋 List</button>
-      <button class="qbtn" onclick="send('visitor log')">📜 Log</button>
+      <button class="qbtn" onclick="send('visitor tracking status')">ðŸ“Š Status</button>
+      <button class="qbtn" onclick="send('who is speaking')">ðŸ—£ Who</button>
+      <button class="qbtn" onclick="send('list visitors')">ðŸ“‹ List</button>
+      <button class="qbtn" onclick="send('visitor log')">ðŸ“œ Log</button>
     </div>
   </div>
 </div>
@@ -892,13 +892,13 @@ select.opt-sel{background:var(--bg);color:var(--text);border:1px solid var(--bor
 <!-- Mic status + Input (always visible) -->
 <div id="mic-status"></div>
 <div id="input-bar">
-  <button id="mic-btn" onclick="toggleMic()" title="Voice input (tap or hold)">🎤</button>
-  <input id="cmd" type="text" placeholder="Type or tap 🎤..." autocomplete="off">
+  <button id="mic-btn" onclick="toggleMic()" title="Voice input (tap or hold)">ðŸŽ¤</button>
+  <input id="cmd" type="text" placeholder="Type or tap ðŸŽ¤..." autocomplete="off">
   <button id="send-btn" onclick="sendInput()">Send</button>
 </div>
 
 <script>
-/* ── Elements ── */
+/* â”€â”€ Elements â”€â”€ */
 const logEl=document.getElementById('log'),cmdEl=document.getElementById('cmd'),
       statusEl=document.getElementById('status'),sendBtn=document.getElementById('send-btn'),
       micBtn=document.getElementById('mic-btn'),micStatus=document.getElementById('mic-status'),
@@ -906,7 +906,7 @@ const logEl=document.getElementById('log'),cmdEl=document.getElementById('cmd'),
 let lastIdx=0,polling=null,busy=false;
 const modelSelectEl=document.getElementById('model-select');
 
-/* ═══════ TABS ═══════ */
+/* â•â•â•â•â•â•â• TABS â•â•â•â•â•â•â• */
 function switchTab(name){
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===name));
   document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+name));
@@ -915,7 +915,7 @@ function switchTab(name){
   if(name==='visitors'){refreshVisitorData();startVtPoll();}else{stopVtPoll();}
 }
 
-/* ═══════ LOG ═══════ */
+/* â•â•â•â•â•â•â• LOG â•â•â•â•â•â•â• */
 function addLog(e){
   const d=document.createElement('div');
   d.className='log-'+(e.tag||'info');
@@ -923,7 +923,7 @@ function addLog(e){
   logEl.appendChild(d);
   while(logEl.children.length>300)logEl.removeChild(logEl.firstChild);
   logEl.scrollTop=logEl.scrollHeight;
-  // RPi speaker handles TTS — browser TTS disabled to avoid double-speak
+  // RPi speaker handles TTS â€” browser TTS disabled to avoid double-speak
 }
 function escHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function poll(){
@@ -957,7 +957,7 @@ function pollInteractionStatus(){
   }).catch(()=>{});
 }
 
-/* ═══════ SEND ═══════ */
+/* â•â•â•â•â•â•â• SEND â•â•â•â•â•â•â• */
 let lastSentText='',lastSentTime=0;
 function send(text){cmdEl.value=text;sendInput();}
 function normalizeCommandText(v){return (v||'').toLowerCase().replace(/\s+/g,' ').trim();}
@@ -976,8 +976,8 @@ function _doSend(t,attempt){
   fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})})
   .then(r=>{
     if(r.status===429 && attempt<5){
-      // JARVIS is speaking — retry after short delay
-      micStatus.textContent='⏳ Waiting for JARVIS...';micStatus.style.display='block';
+      // JARVIS is speaking â€” retry after short delay
+      micStatus.textContent='â³ Waiting for JARVIS...';micStatus.style.display='block';
       setTimeout(()=>_doSend(t,attempt+1),1500);
     } else {
       return r.json().then(()=>{busy=false;sendBtn.disabled=false;sendBtn.textContent='Send';cmdEl.focus();setTimeout(pollInteractionStatus,250);});
@@ -986,7 +986,7 @@ function _doSend(t,attempt){
   .catch(()=>{busy=false;sendBtn.disabled=false;sendBtn.textContent='Send';});
 }
 
-/* ═══════ REMOTE CONTROL ═══════ */
+/* â•â•â•â•â•â•â• REMOTE CONTROL â•â•â•â•â•â•â• */
 let rcInterval=null;
 let rcStopTimeout=null;
 let rcPressStartedAt=0;
@@ -1158,7 +1158,7 @@ document.addEventListener('keyup',e=>{
 });
 
 
-/* ═══════ GESTURE ═══════ */
+/* â•â•â•â•â•â•â• GESTURE â•â•â•â•â•â•â• */
 let _gestBusy=false;
 let _gestTimer=null;
 function gesture(name){
@@ -1168,39 +1168,39 @@ function gesture(name){
   clearTimeout(_gestTimer);
   _gestTimer=setTimeout(()=>{_gestBusy=false;},4000);
   const msg=document.getElementById('gest-status');
-  if(msg){msg.textContent='⏳ Running: '+name;}
+  if(msg){msg.textContent='â³ Running: '+name;}
   fetch('/api/gesture',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({name:name})})
   .then(r=>r.json()).then(d=>{
-    if(msg){msg.textContent=d.ok?('✅ '+name):(d.error||'⚠️ Error');}
+    if(msg){msg.textContent=d.ok?('âœ… '+name):(d.error||'âš ï¸ Error');}
   })
-  .catch(()=>{if(msg)msg.textContent='⚠️ Connection error';})
+  .catch(()=>{if(msg)msg.textContent='âš ï¸ Connection error';})
   .finally(()=>{setTimeout(()=>{_gestBusy=false;clearTimeout(_gestTimer);if(msg)msg.textContent='';},2200);});
 }
 
-/* ═══════ SERVO CONTROL ═══════ */
-/* Unified throttle + AbortController — NEVER freezes, NEVER accumulates stale fetches */
+/* â•â•â•â•â•â•â• SERVO CONTROL â•â•â•â•â•â•â• */
+/* Unified throttle + AbortController â€” NEVER freezes, NEVER accumulates stale fetches */
 const _SERVO_MS = 55;              // min ms between sends per servo (~18Hz max)
-let _servoTimers = {};             // name → deferred setTimeout id
-let _servoAbort = {};              // name → AbortController (cancel stale in-flight)
-let _servoLastSend = {};           // name → timestamp of last actual send
+let _servoTimers = {};             // name â†’ deferred setTimeout id
+let _servoAbort = {};              // name â†’ AbortController (cancel stale in-flight)
+let _servoLastSend = {};           // name â†’ timestamp of last actual send
 
-// servoSlider: called on oninput (every drag tick) — immediate, no smooth
+// servoSlider: called on oninput (every drag tick) â€” immediate, no smooth
 function servoSlider(name, angle){
   angle=parseInt(angle,10);
   const vl=document.getElementById('servo-val-'+name);
-  if(vl) vl.textContent=angle+'°';
+  if(vl) vl.textContent=angle+'Â°';
   _servoPost(name, angle, false);
 }
 
-// servoPreset: preset buttons & gesture pad — use smooth move
+// servoPreset: preset buttons & gesture pad â€” use smooth move
 function servoPreset(name, angle){
   angle=parseInt(angle,10);
   ['servo-'+name,'servo2-'+name].forEach(id=>{
     const el=document.getElementById(id);if(el)el.value=angle;
   });
   const vl=document.getElementById('servo-val-'+name);
-  if(vl) vl.textContent=angle+'°';
+  if(vl) vl.textContent=angle+'Â°';
   _servoPost(name, angle, true);
 }
 
@@ -1209,7 +1209,7 @@ function _servoPost(name, angle, smooth) {
   const last = _servoLastSend[name] || 0;
   const gap = now - last;
 
-  // Within throttle window — schedule ONE trailing send (replaces any previous)
+  // Within throttle window â€” schedule ONE trailing send (replaces any previous)
   if (gap < _SERVO_MS) {
     clearTimeout(_servoTimers[name]);
     _servoTimers[name] = setTimeout(() => {
@@ -1219,7 +1219,7 @@ function _servoPost(name, angle, smooth) {
     return;
   }
 
-  // Ready to send — abort any still-in-flight fetch for this servo
+  // Ready to send â€” abort any still-in-flight fetch for this servo
   if (_servoAbort[name]) {
     try { _servoAbort[name].abort(); } catch(e){}
   }
@@ -1236,18 +1236,18 @@ function _servoPost(name, angle, smooth) {
   })
   .then(r => r.json())
   .then(d => {
-    if (msg) msg.textContent = d.status === 'queued' ? name + ' → ' + angle + '°' : (d.error || '');
+    if (msg) msg.textContent = d.status === 'queued' ? name + ' â†’ ' + angle + 'Â°' : (d.error || '');
   })
   .catch(e => {
-    if (e.name === 'AbortError') return;  // expected — newer request replaced this one
-    if (msg) msg.textContent = '⚠️ error';
+    if (e.name === 'AbortError') return;  // expected â€” newer request replaced this one
+    if (msg) msg.textContent = 'âš ï¸ error';
   });
 }
 
 // legacy alias used by gesture-pad applyX
 function servoSend(name,angle){servoSlider(name,angle);}
 
-// Sequential gesture helper — runs multi-step servo commands with 400ms gap
+// Sequential gesture helper â€” runs multi-step servo commands with 400ms gap
 async function runGesture(commands){
   for(const cmd of commands){
     await fetch('/api/servo/move',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -1261,9 +1261,9 @@ function relaxAll(){
     body:JSON.stringify({servo:'all'})})
   .then(r=>r.json()).then(()=>{
     const msg=document.getElementById('servo-msg');
-    if(msg)msg.textContent='✅ All servos relaxed';
+    if(msg)msg.textContent='âœ… All servos relaxed';
     const gst=document.getElementById('gest-status');
-    if(gst)gst.textContent='✅ All servos relaxed';
+    if(gst)gst.textContent='âœ… All servos relaxed';
     setTimeout(()=>{
       if(msg)msg.textContent='';
       if(gst)gst.textContent='';
@@ -1271,7 +1271,7 @@ function relaxAll(){
   }).catch(()=>{});
 }
 
-// Poll servo status — sync UI sliders with actual backend position
+// Poll servo status â€” sync UI sliders with actual backend position
 function pollServoStatus(){
   fetch('/api/servo/status').then(r=>r.json()).then(d=>{
     if(d.error) return;
@@ -1281,14 +1281,14 @@ function pollServoStatus(){
         if(sl&&info.current_angle!=null) sl.value=info.current_angle;
       });
       const vl=document.getElementById('servo-val-'+name);
-      if(vl&&info.current_angle!=null) vl.textContent=info.current_angle+'°';
+      if(vl&&info.current_angle!=null) vl.textContent=info.current_angle+'Â°';
     });
   }).catch(()=>{});
 }
 // Auto-sync servo positions every 3s (keeps UI in sync after gesture/AI moves)
 setInterval(pollServoStatus, 3000);
 
-/* ═══════ GESTURE PAD (neck touch/drag) ═══════ */
+/* â•â•â•â•â•â•â• GESTURE PAD (neck touch/drag) â•â•â•â•â•â•â• */
 (function(){
   const pad=document.getElementById('gesture-pad');
   const dot=document.getElementById('gpad-dot');
@@ -1298,22 +1298,22 @@ setInterval(pollServoStatus, 3000);
   let dragging=false;
   let padW=pad.clientWidth||300;
 
-  // Neck range: left (130°) → right (50°), horizontal only
+  // Neck range: left (130Â°) â†’ right (50Â°), horizontal only
   const NECK_MIN=50, NECK_MAX=130;
 
   function applyX(clientX){
     const rect=pad.getBoundingClientRect();
     padW=rect.width;
     let relX=Math.max(0,Math.min(padW,clientX-rect.left));
-    // Map relX [0,padW] → angle [NECK_MAX, NECK_MIN] (left side = higher angle)
+    // Map relX [0,padW] â†’ angle [NECK_MAX, NECK_MIN] (left side = higher angle)
     const angle=Math.round(NECK_MAX - (relX/padW)*(NECK_MAX-NECK_MIN));
     const pct=(relX/padW)*100;
     dot.style.left=pct+'%';
     dot.style.top='50%';
-    if(valLbl) valLbl.textContent=angle+'°';
+    if(valLbl) valLbl.textContent=angle+'Â°';
     // Update slider
     const sl=document.getElementById('servo-neck');
-    if(sl){sl.value=angle;document.getElementById('servo-val-neck').textContent=angle+'°';}
+    if(sl){sl.value=angle;document.getElementById('servo-val-neck').textContent=angle+'Â°';}
     servoSend('neck',angle);
   }
 
@@ -1326,17 +1326,17 @@ setInterval(pollServoStatus, 3000);
   window.addEventListener('touchend',()=>{dragging=false;});
 })();
 
-/* ═══════ VISITOR MANAGEMENT ═══════ */
+/* â•â•â•â•â•â•â• VISITOR MANAGEMENT â•â•â•â•â•â•â• */
 let vtPoll=null;
 function vtToggle(){
   const btn=document.getElementById('vt-btn');
   const st=document.getElementById('vt-status');
   if(st.textContent==='ON'){
-    fetch('/api/visitor/stop',{method:'POST'}).then(()=>{st.textContent='OFF';st.className='v-status off';btn.textContent='▶ Start';stopVtPoll();}).catch(()=>{});
+    fetch('/api/visitor/stop',{method:'POST'}).then(()=>{st.textContent='OFF';st.className='v-status off';btn.textContent='â–¶ Start';stopVtPoll();}).catch(()=>{});
   } else {
     const face=document.getElementById('vt-face').checked;
     fetch('/api/visitor/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({face:face})})
-    .then(()=>{st.textContent='ON';st.className='v-status on';btn.textContent='⏹ Stop';startVtPoll();}).catch(()=>{});
+    .then(()=>{st.textContent='ON';st.className='v-status on';btn.textContent='â¹ Stop';startVtPoll();}).catch(()=>{});
   }
 }
 function vtFaceToggle(on){
@@ -1371,7 +1371,7 @@ function registerVisitor(){
   }).catch(()=>{});
 }
 
-/* ═══════ MODEL SELECTOR ═══════ */
+/* â•â•â•â•â•â•â• MODEL SELECTOR â•â•â•â•â•â•â• */
 function loadModels(){
   if(!modelSelectEl) return;
   fetch('/api/models').then(r=>r.json()).then(d=>{
@@ -1422,7 +1422,7 @@ function refreshVisitorData(){
     const st=document.getElementById('vt-status');
     st.textContent=d.tracking_active?'ON':'OFF';
     st.className='v-status '+(d.tracking_active?'on':'off');
-    document.getElementById('vt-btn').textContent=d.tracking_active?'⏹ Stop':'▶ Start';
+    document.getElementById('vt-btn').textContent=d.tracking_active?'â¹ Stop':'â–¶ Start';
     document.getElementById('vt-current').textContent=d.current_visitor||'No one';
     /* Face tracking */
     document.getElementById('vt-face').checked=d.face_detection;
@@ -1433,7 +1433,7 @@ function refreshVisitorData(){
       document.getElementById('owner-enroll-form').style.display='none';
       document.getElementById('owner-name-disp').textContent=d.owner_name||'Sir';
       const badge=document.getElementById('owner-verify-badge');
-      badge.textContent=d.owner_verified?'✅ Verified':'Not Verified';
+      badge.textContent=d.owner_verified?'âœ… Verified':'Not Verified';
       badge.className='v-status '+(d.owner_verified?'on':'off');
     } else {
       document.getElementById('owner-enrolled-info').style.display='none';
@@ -1447,7 +1447,7 @@ function refreshVisitorData(){
     } else {
       vl.innerHTML=visitors.map(v=>{
         const last=v.last_visit?(v.last_visit.split('T')[0]):'';
-        return '<div class="v-item"><span class="v-name">'+v.name+'</span><span class="v-meta">'+v.visit_count+' visits · '+last+'</span></div>';
+        return '<div class="v-item"><span class="v-name">'+v.name+'</span><span class="v-meta">'+v.visit_count+' visits Â· '+last+'</span></div>';
       }).join('');
     }
     /* Visit log */
@@ -1457,7 +1457,7 @@ function refreshVisitorData(){
     } else {
       vlg.innerHTML=log.slice(-15).reverse().map(e=>{
         const ts=e.timestamp?(e.timestamp.split('T')[1]||'').substring(0,8):'';
-        return '<div class="v-log-item">['+ts+'] '+e.name+' — '+e.event+'</div>';
+        return '<div class="v-log-item">['+ts+'] '+e.name+' â€” '+e.event+'</div>';
       }).join('');
     }
   }).catch(()=>{});
@@ -1465,7 +1465,7 @@ function refreshVisitorData(){
 function startVtPoll(){if(!vtPoll)vtPoll=setInterval(refreshVisitorData,3000);}
 function stopVtPoll(){clearInterval(vtPoll);vtPoll=null;}
 
-/* ═══════ MIC MODES ═══════ */
+/* â•â•â•â•â•â•â• MIC MODES â•â•â•â•â•â•â• */
 let recognition=null,isListening=false,micMode='push',continuousActive=false;
 let speechFinalText='',speechGotFinal=false;
 
@@ -1511,7 +1511,7 @@ function initSpeech(){
     speechGotFinal=false;
     cmdEl.value='';
     isListening=true;micBtn.classList.add('listening');
-    micStatus.style.display='block';micStatus.textContent='🔴 Listening...';
+    micStatus.style.display='block';micStatus.textContent='ðŸ”´ Listening...';
   };
   recognition.onresult=(ev)=>{
     let interim='',final_='';
@@ -1524,7 +1524,7 @@ function initSpeech(){
       speechFinalText=normalized;
       speechGotFinal=true;
       cmdEl.value=normalized;
-      micStatus.textContent='✅ '+normalized;
+      micStatus.textContent='âœ… '+normalized;
     }
     else if(interim){
       const preview=normalizeMicTranscript(interim);
@@ -1542,7 +1542,7 @@ function initSpeech(){
 
     if(submitCmd && submitCmd.length>=2){
       cmdEl.value=submitCmd;
-      micStatus.textContent='📤 '+submitCmd;
+      micStatus.textContent='ðŸ“¤ '+submitCmd;
       sendInput();
     }
     if(micMode==='continuous' && continuousActive){
@@ -1559,16 +1559,16 @@ function initSpeech(){
   };
   recognition.onerror=(ev)=>{
     isListening=false;micBtn.classList.remove('listening');
-    if(ev.error==='not-allowed'){micStatus.textContent='⛔ Mic permission denied';continuousActive=false;micBtn.classList.remove('continuous-on');}
+    if(ev.error==='not-allowed'){micStatus.textContent='â›” Mic permission denied';continuousActive=false;micBtn.classList.remove('continuous-on');}
     else if(ev.error==='no-speech'){
-      // No speech — just restart in continuous mode
+      // No speech â€” just restart in continuous mode
       if(micMode==='continuous' && continuousActive){
         setTimeout(()=>{try{recognition.lang=voiceLang.value;recognition.start();}catch(e){}},500);
         return;
       }
-      micStatus.textContent='🔇 No speech detected';
+      micStatus.textContent='ðŸ”‡ No speech detected';
     } else {
-      micStatus.textContent='⚠️ '+ev.error;
+      micStatus.textContent='âš ï¸ '+ev.error;
     }
     micStatus.style.display='block';
     setTimeout(()=>{micStatus.style.display='none';},3000);
@@ -1580,7 +1580,7 @@ function startContinuous(){
   if(!recognition) return;
   continuousActive=true;
   micBtn.classList.add('continuous-on');
-  micStatus.style.display='block';micStatus.textContent='🟢 Always listening...';
+  micStatus.style.display='block';micStatus.textContent='ðŸŸ¢ Always listening...';
   try{recognition.lang=voiceLang.value;recognition.start();}catch(e){}
 }
 function stopContinuous(){
@@ -1602,7 +1602,7 @@ function toggleMic(){
   }
 }
 
-/* ═══════ PHONE TTS ═══════ */
+/* â•â•â•â•â•â•â• PHONE TTS â•â•â•â•â•â•â• */
 function speakOnPhone(text){
   if(!window.speechSynthesis) return;
   window.speechSynthesis.cancel();
@@ -1612,7 +1612,7 @@ function speakOnPhone(text){
   window.speechSynthesis.speak(u);
 }
 
-/* ═══════ LIVE SENSORS ═══════ */
+/* â•â•â•â•â•â•â• LIVE SENSORS â•â•â•â•â•â•â• */
 let _sensorCache={};
 function _sc(id,val,cls){
   const el=document.getElementById(id);if(!el)return;
@@ -1627,34 +1627,34 @@ function pollSensors(){
     const t=d.temperature_c,h=d.humidity_percent,dist=d.distance_cm!=null?d.distance_cm:d.distance_cm_filtered,alcohol=d.alcohol_detected,smoke=d.smoke_detected;
     const mq3On=!(d.sensor_status&&d.sensor_status.mq3===false);
     const mq2On=!(d.sensor_status&&d.sensor_status.mq2===false);
-    _sc('s-temp',t!=null?t.toFixed(1)+'°C':'--',t!=null&&t>40?'alert':'');
+    _sc('s-temp',t!=null?t.toFixed(1)+'Â°C':'--',t!=null&&t>40?'alert':'');
     _sc('s-hum',h!=null?h.toFixed(0)+'%':'--',h!=null&&h>80?'warn':'');
     _sc('s-dist',dist!=null?dist.toFixed(0)+' cm':'--',dist!=null&&dist<15?'alert':dist!=null&&dist<30?'warn':'');
     if(!mq3On||alcohol==null){_sc('s-gas','--','');}
-    else{_sc('s-gas',alcohol?'⚠️ YES':'CLEAR',alcohol?'alert':'');}
+    else{_sc('s-gas',alcohol?'âš ï¸ YES':'CLEAR',alcohol?'alert':'');}
     if(!mq2On||smoke==null){_sc('s-smoke','--','');}
-    else{_sc('s-smoke',smoke?'⚠️ YES':'CLEAR',smoke?'alert':'');}
+    else{_sc('s-smoke',smoke?'âš ï¸ YES':'CLEAR',smoke?'alert':'');}
     const mt=d.last_motion_timestamp;
-    if(mt){const ago=Date.now()/1000-mt;_sc('s-motion',ago<60?Math.round(ago)+'s':'—',ago<5?'warn':'');}
-    else _sc('s-motion','—','');
+    if(mt){const ago=Date.now()/1000-mt;_sc('s-motion',ago<60?Math.round(ago)+'s':'â€”',ago<5?'warn':'');}
+    else _sc('s-motion','â€”','');
     const il=d.ir_front_left_blocked,ir=d.ir_front_right_blocked,cs=d.cliff_safe;
-    _sc('s-ir-fl',il==null?'--':il?'⚠️BLOCK':'✓',il?'alert':'');
-    _sc('s-ir-fr',ir==null?'--':ir?'⚠️BLOCK':'✓',ir?'alert':'');
-    _sc('s-cliff',cs==null?'--':cs?'SAFE':'⚠️EDGE!',cs===false?'alert':'');
+    _sc('s-ir-fl',il==null?'--':il?'âš ï¸BLOCK':'âœ“',il?'alert':'');
+    _sc('s-ir-fr',ir==null?'--':ir?'âš ï¸BLOCK':'âœ“',ir?'alert':'');
+    _sc('s-cliff',cs==null?'--':cs?'SAFE':'âš ï¸EDGE!',cs===false?'alert':'');
     /* Risk banner */
     const rb=document.getElementById('risk-banner');
     const alerts=[];
-    if(smoke)alerts.push('🔥 SMOKE DETECTED');
-    if(alcohol)alerts.push('💨 ALCOHOL DETECTED');
-    if(cs===false)alerts.push('⚠️ CLIFF EDGE');
-    if(il||ir)alerts.push('🚧 OBSTACLE');
-    if(t!=null&&t>40)alerts.push('🌡️ HIGH TEMP');
-    if(alerts.length){rb.textContent=alerts.join(' │ ');rb.style.display='block';}
+    if(smoke)alerts.push('ðŸ”¥ SMOKE DETECTED');
+    if(alcohol)alerts.push('ðŸ’¨ ALCOHOL DETECTED');
+    if(cs===false)alerts.push('âš ï¸ CLIFF EDGE');
+    if(il||ir)alerts.push('ðŸš§ OBSTACLE');
+    if(t!=null&&t>40)alerts.push('ðŸŒ¡ï¸ HIGH TEMP');
+    if(alerts.length){rb.textContent=alerts.join(' â”‚ ');rb.style.display='block';}
     else{rb.style.display='none';}
   }).catch(()=>{});
 }
 
-/* ═══════ INIT ═══════ */
+/* â•â•â•â•â•â•â• INIT â•â•â•â•â•â•â• */
 cmdEl.addEventListener('keydown',e=>{if(e.key==='Enter')sendInput()});
 polling=setInterval(poll,800);poll();
 setInterval(pollSensors,2000);pollSensors();
@@ -1674,7 +1674,7 @@ setInterval(loadModels, 60000);
 </html>"""
 
 
-# ─── Flask Routes ───────────────────────────────────────────────────────────
+# â”€â”€â”€ Flask Routes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 @app.route('/')
 def index():
@@ -1689,7 +1689,7 @@ def add_cache_headers(resp):
     resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     resp.headers["Pragma"] = "no-cache"
   else:
-    # HTML page — cache 60s, revalidate after
+    # HTML page â€” cache 60s, revalidate after
     resp.headers["Cache-Control"] = "public, max-age=60, must-revalidate"
   return resp
 
@@ -1852,7 +1852,7 @@ def api_send():
 
 
 _sensor_cache = {"data": None, "ts": 0}
-_sensor_cache_ttl = 1.0  # seconds — avoid reading sensors more than once per second
+_sensor_cache_ttl = 1.0  # seconds â€” avoid reading sensors more than once per second
 _filtered_sensor_facade = None
 
 @app.route('/api/sensors')
@@ -1960,7 +1960,7 @@ def api_gesture():
     if not name:
         return jsonify({"error": "no gesture name"}), 400
 
-    # Gesture → servo presets (always direct, no AI detour)
+    # Gesture â†’ servo presets (always direct, no AI detour)
     _SERVO_PRESETS = {
         "center_all":  [("neck", 90), ("arm_l", 120), ("arm_r", 91)],
         "raise_both":  [("arm_l", 100), ("arm_r", 120)],
@@ -1988,7 +1988,7 @@ def api_gesture():
     return jsonify({"ok": True, "name": name, "mode": "servo_direct"})
 
 
-# ── Servo API — Queue-based non-blocking worker ───────────────────────────
+# â”€â”€ Servo API â€” Queue-based non-blocking worker â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 def _sint(k, d):
     try: return int(os.getenv(k, d))
     except: return int(d)
@@ -2003,29 +2003,29 @@ _SERVO_DEFS = [
     ("arm_l", "ARM_L", 25, 10,  160, 120),
     ("arm_r", "ARM_R", 23, 10,  160, 91),
 ]
-_SERVO_META: dict = {}   # name → {pin, min_angle, max_angle, center_angle, min_pulse, max_pulse, offset, reverse}
-_servo_objs: dict = {}   # name → Servo  (created once)
+_SERVO_META: dict = {}   # name â†’ {pin, min_angle, max_angle, center_angle, min_pulse, max_pulse, offset, reverse}
+_servo_objs: dict = {}   # name â†’ Servo  (created once)
 _servos_ready = False
 _servo_init_lock = threading.Lock()
 
 import time as _time
 from queue import Queue, Empty, PriorityQueue
 
-# Queue-based command worker — single background thread owns all servo I/O
+# Queue-based command worker â€” single background thread owns all servo I/O
 _servo_queue = PriorityQueue(maxsize=50)
-_servo_current_angle: dict = {}  # name → last commanded angle (for /status)
-_servo_last_source: dict = {}    # name → last command source (debug)
+_servo_current_angle: dict = {}  # name â†’ last commanded angle (for /status)
+_servo_last_source: dict = {}    # name â†’ last command source (debug)
 
 def _enqueue_servo(name, angle, priority=1, smooth=True, source="API"):
     try:
         _servo_queue.put_nowait((priority, _time.time(), name, angle, smooth, source))
     except Exception as e:
-        _log(f"[SERVO-Q] Full/error ({source} {name}→{angle}°): {e}\n", "warning")
+        _log(f"[SERVO-Q] Full/error ({source} {name}â†’{angle}Â°): {e}\n", "warning")
 
 def _servo_worker():
     """Single background thread: dequeues with priority and moves servo.
 
-    ALL servo I/O happens here — no other thread touches PWM.
+    ALL servo I/O happens here â€” no other thread touches PWM.
     smooth_move runs BLOCKING (always synchronous) so one move finishes
     before the next.  Auto-detach is managed here to prevent timer races.
 
@@ -2066,7 +2066,7 @@ def _servo_worker():
             age = _time.time() - ts
             if age > _stale_ms:
                 _drop_count += 1
-                _log(f"[SERVO-Q] Dropped stale cmd #{_cmd_count} ({source} {name}→{angle}° age={age:.1f}s)\n", "debug")
+                _log(f"[SERVO-Q] Dropped stale cmd #{_cmd_count} ({source} {name}â†’{angle}Â° age={age:.1f}s)\n", "debug")
                 continue
 
             servos = _ensure_servos()
@@ -2077,7 +2077,7 @@ def _servo_worker():
             meta = _SERVO_META[name]
             angle = max(meta["min_angle"], min(meta["max_angle"], angle))
 
-            # Deadband — skip if barely moved (unless gesture/preset which needs force)
+            # Deadband â€” skip if barely moved (unless gesture/preset which needs force)
             current = _servo_current_angle.get(name)
             if current is not None and abs(current - angle) < _deadband and priority <= 1:
                 continue
@@ -2085,7 +2085,7 @@ def _servo_worker():
             # Conflict detection (debug)
             prev_source = _servo_last_source.get(name, "")
             if prev_source and prev_source != source:
-                _log(f"[SERVO-Q] Source switch: {name} {prev_source}→{source} (angle={angle}°)\n", "debug")
+                _log(f"[SERVO-Q] Source switch: {name} {prev_source}â†’{source} (angle={angle}Â°)\n", "debug")
             _servo_last_source[name] = source
 
             _servo_current_angle[name] = angle
@@ -2163,7 +2163,7 @@ def api_servo_status():
 
 @app.route('/api/servo/debug')
 def api_servo_debug():
-    """Debug endpoint — shows internal servo state, queue depth, last sources."""
+    """Debug endpoint â€” shows internal servo state, queue depth, last sources."""
     try:
         servos = _ensure_servos()
         out = {
@@ -2187,7 +2187,7 @@ def api_servo_debug():
 
 @app.route('/api/servo/move', methods=['POST'])
 def api_servo_move():
-    """Enqueue a servo move command — returns immediately (non-blocking)."""
+    """Enqueue a servo move command â€” returns immediately (non-blocking)."""
     data = request.get_json(force=True, silent=True) or {}
     name  = (data.get('servo') or '').strip()
     angle = data.get('angle')
@@ -2226,7 +2226,7 @@ def api_servo_relax():
         return jsonify({"error": str(e)}), 500
 
 
-# ─── Remote Control routes ──────────────────────────────────────────────────
+# â”€â”€â”€ Remote Control routes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 @app.route('/api/rc', methods=['POST'])
 def api_rc():
@@ -2344,7 +2344,7 @@ def _env_flag(name: str, default: str = 'false') -> bool:
   return os.getenv(name, default).lower() in ('true', '1', 'yes', 'on')
 
 
-# ─── Visitor API Routes ─────────────────────────────────────────────────────
+# â”€â”€â”€ Visitor API Routes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 @app.route('/api/visitor/data')
 def api_visitor_data():
@@ -2410,7 +2410,7 @@ def api_visitor_face_track():
         return jsonify({"error": str(e)}), 500
 
 
-# ─── Initialization (background thread) ────────────────────────────────────
+# â”€â”€â”€ Initialization (background thread) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 def _init_jarvis():
     """Initialize all JARVIS subsystems in background."""
@@ -3270,12 +3270,12 @@ def _init_jarvis():
             status_callback=_set_status,
         )
 
-        # --- Voice Engine (TTS only — STT via phone browser mic) ---
+        # --- Voice Engine (TTS only â€” STT via phone browser mic) ---
         try:
             from core.voice_engine import VoiceEngine
             voice_engine = VoiceEngine(
                 wake_word=None,
-                transcript_callback=None,  # No STT — phone mic handles this
+                transcript_callback=None,  # No STT â€” phone mic handles this
             )
             # Don't start listening (no BT mic needed), just enable TTS
             _log("Voice Engine loaded (TTS only, STT via phone browser).\n", "info")
@@ -3335,7 +3335,7 @@ def _init_jarvis():
         _init_done.set()  # Unblock anyway
 
 
-# ─── Main ───────────────────────────────────────────────────────────────────
+# â”€â”€â”€ Main â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 if __name__ == '__main__':
     # Get Pi's IP for display
@@ -3392,7 +3392,7 @@ if __name__ == '__main__':
     # Start JARVIS init in background
     threading.Thread(target=_init_jarvis, daemon=True).start()
 
-    # Start HTTP→HTTPS redirect on port 5000 (plain HTTP)
+    # Start HTTPâ†’HTTPS redirect on port 5000 (plain HTTP)
     # Main HTTPS server on port 5443
     from werkzeug.serving import make_server as _make_server
     import ssl as _ssl
